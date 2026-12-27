@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.2
+// @version      0.3.3
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.2';
+  const VERSION = '0.3.3';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -92,7 +92,7 @@
       navWork: '当前作品',
       navManager: '下载清单',
       navQueue: '下载队列',
-      navHistory: '历史',
+      navHistory: '历史记录',
       navSettings: '设置',
       navLabel: '工作台导航',
       close: '关闭',
@@ -141,7 +141,7 @@
       backToView: '返回{view}',
       backToPost: '返回上一帖',
       viewQueue: '下载队列',
-      viewHistory: '历史',
+      viewHistory: '历史记录',
       viewManager: '下载清单',
       viewWork: '当前作品',
       filterAll: '全部',
@@ -270,14 +270,14 @@
       taskDownloadingUnknown: '下载中…',
       concurrencyLabel: '并发数',
       concurrencyOption: '{n} 个',
-      historyTitle: '历史',
-      historySubtitle: '完成与失败的下载记录',
-      historyEmpty: '还没有下载记录',
-      historyEmptyDesc: '下载完成或失败后，记录会保存在这里，可随时再次下载。',
-      historyCount: '共 {n} 条记录',
-      historyClear: '清空历史',
-      historyClearConfirmTitle: '清空全部历史？',
-      historyClearConfirmBody: '将删除 {n} 条下载记录，不会删除已下载到本地的文件。',
+      historyTitle: '历史记录',
+      historySubtitle: '下载完成与失败的记录',
+      historyEmpty: '还没有历史记录',
+      historyEmptyDesc: '下载完成或失败后，历史记录会保存在这里，可随时再次下载。',
+      historyCount: '共 {n} 条历史记录',
+      historyClear: '清空历史记录',
+      historyClearConfirmTitle: '清空全部历史记录？',
+      historyClearConfirmBody: '将删除 {n} 条历史记录，不会删除已下载到本地的文件。',
       historyRedownload: '再次下载',
       historyRemove: '删除记录',
       historyTime: '时间',
@@ -287,7 +287,7 @@
       historyStatus: '状态',
       historyActions: '操作',
       historyRedownloadToast: '已重新加入队列：{name}',
-      historyCleared: '历史已清空',
+      historyCleared: '历史记录已清空',
       settingsTitle: '设置',
       settingsSubtitle: '修改后立即生效并自动保存',
       settingsDownloadSection: '下载',
@@ -311,8 +311,8 @@
       settingsThemeLight: '浅色',
       settingsThemeDark: '深色',
       settingsDataSection: '数据',
-      settingsClearHistoryLabel: '清空下载历史',
-      settingsClearHistoryHelper: '当前共 {n} 条记录。',
+      settingsClearHistoryLabel: '清空下载历史记录',
+      settingsClearHistoryHelper: '当前共 {n} 条历史记录。',
       settingsClearQueueLabel: '清除已完成任务',
       settingsClearQueueHelper: '从队列中移除已完成、已取消的任务。',
       settingsStorageLabel: '存储方式',
@@ -620,14 +620,14 @@
       taskDownloadingUnknown: 'Downloading…',
       concurrencyLabel: 'Concurrency',
       concurrencyOption: '{n}',
-      historyTitle: 'History',
+      historyTitle: 'Download History',
       historySubtitle: 'Completed and failed downloads',
       historyEmpty: 'No download history yet',
       historyEmptyDesc: 'Completed and failed downloads are recorded here for re-download.',
-      historyCount: '{n} records',
+      historyCount: '{n} history records',
       historyClear: 'Clear history',
-      historyClearConfirmTitle: 'Clear all history?',
-      historyClearConfirmBody: 'Deletes {n} download records. Files already saved locally are not removed.',
+      historyClearConfirmTitle: 'Clear all download history?',
+      historyClearConfirmBody: 'Deletes {n} history records. Files already saved locally are not removed.',
       historyRedownload: 'Download again',
       historyRemove: 'Remove record',
       historyTime: 'Time',
@@ -637,7 +637,7 @@
       historyStatus: 'Status',
       historyActions: 'Actions',
       historyRedownloadToast: 'Re-queued: {name}',
-      historyCleared: 'History cleared',
+      historyCleared: 'Download history cleared',
       settingsTitle: 'Settings',
       settingsSubtitle: 'Changes apply immediately and are saved automatically',
       settingsDownloadSection: 'Downloads',
@@ -662,7 +662,7 @@
       settingsThemeDark: 'Dark',
       settingsDataSection: 'Data',
       settingsClearHistoryLabel: 'Clear download history',
-      settingsClearHistoryHelper: '{n} records currently.',
+      settingsClearHistoryHelper: '{n} history records currently.',
       settingsClearQueueLabel: 'Clear finished tasks',
       settingsClearQueueHelper: 'Remove done and canceled tasks from the queue.',
       settingsStorageLabel: 'Storage',
@@ -1699,7 +1699,6 @@
     }
     if (raw) {
       const post = normalizePost(raw, { service: service, userId: userId, postId: postId, artist: artistHint, originCreator: opts.originCreator || null }, domInfo);
-      post.files.forEach((f) => { f.selected = true; });
       state.post = post;
       cachePost(post);
       const domAvatar = (domInfo && domInfo.avatar) || '';
@@ -1712,7 +1711,6 @@
     } else {
       const domPost = allowDom ? normalizePost(null, { service: service, userId: userId, postId: postId, artist: artistHint, originCreator: opts.originCreator || null }, domInfo) : null;
       if (domPost && (domPost.files.length || domPost.links.length)) {
-        domPost.files.forEach((f) => { f.selected = true; });
         state.post = domPost;
         cachePost(domPost);
         if (domPost.artist || (domInfo && domInfo.avatar)) rememberArtist(service, userId, domPost.artist, (domInfo && domInfo.avatar) || '');
@@ -1934,6 +1932,7 @@
       artist: ctx.artist || '',
       published: ctx.published || '',
       page: file.page || 1,
+      thumb: file.thumb || '',
       sourceUrl: ctx.sourceUrl || '',
       filename: '',
       status: 'queued',
@@ -2383,6 +2382,7 @@
       artist: task.artist,
       published: task.published || '',
       page: task.page,
+      thumb: task.thumb || '',
       sourceUrl: task.sourceUrl,
     };
     state.history.unshift(rec);
@@ -2394,7 +2394,7 @@
     const rec = state.history.find((h) => h.id === id);
     if (!rec) return;
     const task = makeTask(
-      { url: rec.url, altUrl: rec.altUrl, name: rec.name, kind: rec.kind, page: rec.page },
+      { url: rec.url, altUrl: rec.altUrl, name: rec.name, kind: rec.kind, page: rec.page, thumb: rec.thumb || '' },
       { service: rec.service, userId: rec.userId, postId: rec.postId, title: rec.title, artist: rec.artist, published: rec.published || '', sourceUrl: rec.sourceUrl }
     );
     state.queue.push(task);
@@ -5218,6 +5218,41 @@ a:hover {
 
 .history-row:hover {
   background: var(--bg-subtle);
+}
+
+.history-thumb {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--thumb-bg);
+}
+
+.history-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.history-thumb.is-broken img {
+  display: none;
+}
+
+.history-thumb .media-placeholder {
+  display: none;
+}
+
+.history-thumb.is-broken .media-placeholder {
+  display: flex;
+}
+
+.history-thumb .media-placeholder .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .history-time {
@@ -8353,7 +8388,10 @@ a:hover {
         const href = rec.sourceUrl || postPageUrl(rec.service, rec.userId, rec.postId);
         sourceBits.push('<a href="' + safeUrl(href) + '" data-action="work-open-post" data-service="' + esc(rec.service) + '" data-user="' + esc(rec.userId) + '" data-post="' + esc(rec.postId) + '">' + esc(t('taskPostLink', { id: rec.postId })) + '</a>');
       }
+      const thumb = rec.thumb ? '<img src="' + safeUrl(rec.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
+      const thumbIcon = rec.kind === 'video' ? 'film' : (rec.kind === 'archive' ? 'archive' : (rec.kind === 'image' ? 'image' : 'file'));
       return '<div class="history-row">' +
+        '<span class="history-thumb' + (rec.thumb ? '' : ' is-broken') + '">' + thumb + '<span class="media-placeholder">' + icon(thumbIcon) + '</span></span>' +
         '<span class="history-time">' + esc(formatDateTime(rec.time)) + '</span>' +
         '<div class="history-copy">' +
           '<div class="history-name" title="' + esc(rec.filename) + '">' + esc(rec.filename) + '</div>' +
@@ -8821,7 +8859,7 @@ a:hover {
     let added = 0;
     files.forEach((it) => {
       const ctx = { service: it.service, userId: it.userId, postId: it.postId, title: it.postTitle, artist: it.artist, published: it.published, sourceUrl: it.sourceUrl };
-      state.queue.push(makeTask({ url: it.url, altUrl: it.altUrl, name: it.name, kind: it.kind, page: it.page }, ctx));
+      state.queue.push(makeTask({ url: it.url, altUrl: it.altUrl, name: it.name, kind: it.kind, page: it.page, thumb: it.thumb || '' }, ctx));
       added += 1;
     });
     if (added) {
@@ -9812,7 +9850,7 @@ a:hover {
       return;
     }
     const holder = img.parentElement;
-    if (holder && (holder.classList.contains('media-button') || holder.classList.contains('post-thumb') || holder.classList.contains('file-row-thumb') || holder.classList.contains('item-thumb') || holder.classList.contains('post-card-media'))) {
+    if (holder && (holder.classList.contains('media-button') || holder.classList.contains('post-thumb') || holder.classList.contains('file-row-thumb') || holder.classList.contains('item-thumb') || holder.classList.contains('post-card-media') || holder.classList.contains('history-thumb'))) {
       holder.classList.add('is-broken');
     }
   }
