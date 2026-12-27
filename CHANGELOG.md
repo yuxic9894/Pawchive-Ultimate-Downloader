@@ -2,6 +2,14 @@
 
 All notable changes will be documented here.
 
+## [0.3.11] - 2026-12-27
+
+- 清空 / 删除操作立即持久化：新增 `saveHistoryNow`，`saveQueueNow` / `saveHistoryNow` / `saveSettingsNow` / `saveCartNow` / `saveLogsNow` / `saveArtistsNow` 统一清除对应防抖计时器并立即写入；`clearHistory`、`removeHistory`、`addHistory`、`clearFinishedTasks`、`removeTask`、`onQueueChanged`（暂停 / 继续 / 取消 / 重试等）、入队 / 再次下载 / 临时链接刷新、清空下载清单与移除条目均改为立即保存，清空后立刻刷新或关闭页面不再恢复旧数据。
+- 页面卸载兜底：新增 `flushPendingSaves()`，在 `pagehide`、`beforeunload` 与 `visibilitychange`（hidden）时把待保存的队列 / 历史 / 清单 / 设置 / 日志 / 创作者缓存立即 flush。
+- 下载队列新增「清空队列」按钮（带确认框「清空下载队列？」）：中止所有进行中任务并移除全部任务，历史记录不受影响；保留「清除已完成」。
+- 设置页并发数 / 下载方式切换改为立即保存。
+- 更新 `docs/TESTING.md`（清空队列、清空立即持久化与页面卸载兜底检查项）。
+
 ## [0.3.10] - 2026-12-27
 
 - 修复「加载全部」只从当前 offset 往后加载的问题：`loadAllCreatorPosts` 改为从 `?o=0` 开始按站点顺序（offset 升序）加载全部页并合并（含第 1 页、当前页与之后所有页），完成后 `creator.offset = 0`、范围文字显示「第 1–N 帖 · 共 N 帖（站点第 1 页）」，URL 保持用户当前站点页不变；取消保留已加载帖子，出错保留重试。

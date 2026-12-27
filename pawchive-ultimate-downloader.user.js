@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.10
+// @version      0.3.11
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.10';
+  const VERSION = '0.3.11';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -259,6 +259,10 @@
       queuePauseAll: '全部暂停',
       queueResumeAll: '全部继续',
       queueClearDone: '清除已完成',
+      queueClearAll: '清空队列',
+      queueClearAllConfirmTitle: '清空下载队列？',
+      queueClearAllConfirmBody: '将中止并移除全部 {n} 个任务，历史记录不受影响。',
+      queueCleared: '下载队列已清空',
       queueClearDoneConfirmTitle: '清除已完成任务？',
       queueClearDoneConfirmBody: '将从队列中移除 {n} 个已完成或已取消的任务，历史记录不受影响。',
       queueSummary: '下载中 {active} · 排队 {queued} · 已完成 {done} · 失败 {failed} · 已暂停 {paused}',
@@ -624,6 +628,10 @@
       queuePauseAll: 'Pause all',
       queueResumeAll: 'Resume all',
       queueClearDone: 'Clear finished',
+      queueClearAll: 'Clear queue',
+      queueClearAllConfirmTitle: 'Clear download queue?',
+      queueClearAllConfirmBody: 'This aborts and removes all {n} tasks. History is not affected.',
+      queueCleared: 'Download queue cleared',
       queueClearDoneConfirmTitle: 'Clear finished tasks?',
       queueClearDoneConfirmBody: 'Removes {n} completed or canceled tasks from the queue. History is kept.',
       queueSummary: 'Downloading {active} · Queued {queued} · Done {done} · Failed {failed} · Paused {paused}',
@@ -1103,13 +1111,12 @@
 
   function saveLogsSoon() {
     clearTimeout(saveLogsTimer);
-    saveLogsTimer = setTimeout(() => {
-      storeSet(KEYS.logs, state.logs.slice(-MAX_LOGS));
-    }, 400);
+    saveLogsTimer = setTimeout(saveLogsNow, 400);
   }
 
   function saveLogsNow() {
     clearTimeout(saveLogsTimer);
+    saveLogsTimer = 0;
     storeSet(KEYS.logs, state.logs.slice(-MAX_LOGS));
   }
 
@@ -1250,9 +1257,19 @@
     const cur = state.artistCache[k] || {};
     const next = { name: name || cur.name || '', avatar: avatar || cur.avatar || '' };
     state.artistCache[k] = next;
-    clearTimeout(saveArtistsTimer);
-    saveArtistsTimer = setTimeout(() => storeSet(KEYS.artists, state.artistCache), 300);
+    saveArtistsSoon();
     return next;
+  }
+
+  function saveArtistsSoon() {
+    clearTimeout(saveArtistsTimer);
+    saveArtistsTimer = setTimeout(saveArtistsNow, 300);
+  }
+
+  function saveArtistsNow() {
+    clearTimeout(saveArtistsTimer);
+    saveArtistsTimer = 0;
+    storeSet(KEYS.artists, state.artistCache);
   }
 
   function artistNameFor(service, userId) {
@@ -2064,7 +2081,7 @@
         changed = true;
       }
     });
-    if (changed) saveQueueSoon();
+    if (changed) saveQueueNow();
     return changed;
   }
 
@@ -2131,7 +2148,7 @@
       state.queue.push(makeTask(f, ctx));
     });
     log('info', 'enqueue', '加入队列：' + list.length + ' 个文件', { count: list.length, postId: ctx.postId || '', first: list[0].name || '' });
-    saveQueueSoon();
+    saveQueueNow();
     pump();
     renderBackground();
     updateLauncher();
@@ -2344,7 +2361,7 @@
       if (!fresh || fresh === task.url) return false;
       log('info', 'temp-refresh', '刷新临时链接：' + task.filename, { id: task.id, postId: task.postId, reason: reason || 'before-download' });
       task.url = fresh;
-      saveQueueSoon();
+      saveQueueNow();
       return true;
     } catch (e) {
       log('warn', 'temp-refresh', '刷新临时链接失败：' + ((e && e.message) || String(e)), { id: task.id, postId: task.postId, reason: reason || 'before-download' });
@@ -2474,7 +2491,7 @@
   }
 
   function onQueueChanged() {
-    saveQueueSoon();
+    saveQueueNow();
     renderBackground();
     updateLauncher();
   }
@@ -2591,6 +2608,19 @@
     state.queue = state.queue.filter((task) => task.status !== 'done' && task.status !== 'canceled');
     log('info', 'queue-clear-finished', '清除已完成任务：' + (before - state.queue.length));
     onQueueChanged();
+    saveQueueNow();
+  }
+
+  function clearQueue() {
+    const before = state.queue.length;
+    Array.from(activeTasks.keys()).forEach((id) => abortActive(id));
+    state.queue = [];
+    state.paused = false;
+    log('info', 'queue-clear-all', '清空下载队列：' + before);
+    saveQueueNow();
+    renderBackground();
+    updateLauncher();
+    toast(t('queueCleared'), 'info');
   }
 
   // ---------------------------------------------------------------------------
@@ -2621,7 +2651,7 @@
     };
     state.history.unshift(rec);
     if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
-    saveHistorySoon();
+    saveHistoryNow();
   }
 
   function redownloadHistory(id) {
@@ -2633,7 +2663,7 @@
     );
     state.queue.push(task);
     log('info', 'enqueue', '历史记录再次下载：' + task.filename, { count: 1, postId: rec.postId || '' });
-    saveQueueSoon();
+    saveQueueNow();
     pump();
     renderBackground();
     updateLauncher();
@@ -2642,13 +2672,13 @@
 
   function removeHistory(id) {
     state.history = state.history.filter((h) => h.id !== id);
-    saveHistorySoon();
+    saveHistoryNow();
     renderBackground();
   }
 
   function clearHistory() {
     state.history = [];
-    saveHistorySoon();
+    saveHistoryNow();
     renderBackground();
     toast(t('historyCleared'), 'info');
   }
@@ -2666,6 +2696,8 @@
   }
 
   function saveQueueNow() {
+    clearTimeout(saveQueueTimer);
+    saveQueueTimer = 0;
     storeSet(KEYS.queue, state.queue.map(serializeTask));
   }
 
@@ -2674,29 +2706,46 @@
     saveQueueTimer = setTimeout(saveQueueNow, 250);
   }
 
+  function saveHistoryNow() {
+    clearTimeout(saveHistoryTimer);
+    saveHistoryTimer = 0;
+    storeSet(KEYS.history, state.history);
+  }
+
   function saveHistorySoon() {
     clearTimeout(saveHistoryTimer);
-    saveHistoryTimer = setTimeout(() => storeSet(KEYS.history, state.history), 250);
+    saveHistoryTimer = setTimeout(saveHistoryNow, 250);
   }
 
   function saveSettingsSoon() {
     clearTimeout(saveSettingsTimer);
-    saveSettingsTimer = setTimeout(() => storeSet(KEYS.settings, state.settings), 150);
+    saveSettingsTimer = setTimeout(saveSettingsNow, 150);
   }
 
   function saveSettingsNow() {
     clearTimeout(saveSettingsTimer);
+    saveSettingsTimer = 0;
     storeSet(KEYS.settings, state.settings);
   }
 
   function saveCartNow() {
     clearTimeout(saveCartTimer);
+    saveCartTimer = 0;
     storeSet(KEYS.cart, state.cart);
   }
 
   function saveCartSoon() {
     clearTimeout(saveCartTimer);
     saveCartTimer = setTimeout(saveCartNow, 200);
+  }
+
+  function flushPendingSaves() {
+    if (saveQueueTimer) saveQueueNow();
+    if (saveHistoryTimer) saveHistoryNow();
+    if (saveCartTimer) saveCartNow();
+    if (saveSettingsTimer) saveSettingsNow();
+    if (saveLogsTimer) saveLogsNow();
+    if (saveArtistsTimer) saveArtistsNow();
   }
 
   function loadPersisted() {
@@ -8814,6 +8863,7 @@ a:hover {
         (state.paused || active + queued > 0 ? '<button class="btn btn--secondary btn--sm" type="button" data-action="' + (state.paused ? 'queue-resume-all' : 'queue-pause-all') + '" data-focus-key="queue-toggle-all">' + icon(state.paused ? 'play' : 'pause') + esc(state.paused ? t('queueResumeAll') : t('queuePauseAll')) + '</button>' : '') +
         (paused > 0 && !state.paused ? '<button class="btn btn--primary btn--sm" type="button" data-action="queue-resume-all" data-focus-key="queue-resume-all">' + icon('play') + esc(t('queueResumeAll')) + '</button>' : '') +
         (finished > 0 ? '<button class="btn btn--ghost btn--sm" type="button" data-action="queue-clear-done" data-focus-key="queue-clear-done">' + icon('trash') + esc(t('queueClearDone')) + '</button>' : '') +
+        (q.length ? '<button class="btn btn--danger-ghost btn--sm" type="button" data-action="queue-clear-all" data-focus-key="queue-clear-all">' + icon('trash') + esc(t('queueClearAll')) + '</button>' : '') +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="queue-view-log" data-focus-key="queue-view-log">' + icon('file') + esc(t('queueViewLog')) + '</button>' +
       '</div>' +
     '</div>';
@@ -9328,7 +9378,7 @@ a:hover {
     });
     if (added) {
       log('info', 'enqueue', '下载清单加入队列：' + added + ' 个文件', { count: added, from: 'cart' });
-      saveQueueSoon();
+      saveQueueNow();
       pump();
       updateLauncher();
       toast(t('queuedToast', { n: added }), 'success');
@@ -9403,7 +9453,7 @@ a:hover {
       }
       if (added) {
         log('info', 'enqueue', '加入队列：' + added + ' 个文件', { count: added, from: 'creator' });
-        saveQueueSoon();
+        saveQueueNow();
         pump();
         renderBackground();
         updateLauncher();
@@ -9545,7 +9595,7 @@ a:hover {
     });
     if (added) {
       log('info', 'enqueue', '下载全部已加载帖子：' + added + ' 个文件', { count: added, posts: posts.length });
-      saveQueueSoon();
+      saveQueueNow();
       pump();
       renderBackground();
       updateLauncher();
@@ -9614,6 +9664,17 @@ a:hover {
       danger: true,
     });
     if (ok) clearFinishedTasks();
+  }
+
+  async function confirmClearQueue() {
+    if (!state.queue.length) return;
+    const ok = await openConfirm({
+      title: t('queueClearAllConfirmTitle'),
+      message: t('queueClearAllConfirmBody', { n: state.queue.length }),
+      confirmLabel: t('queueClearAll'),
+      danger: true,
+    });
+    if (ok) clearQueue();
   }
 
   async function confirmClearCart() {
@@ -10014,6 +10075,9 @@ a:hover {
       case 'queue-clear-done':
         confirmClearFinished();
         break;
+      case 'queue-clear-all':
+        confirmClearQueue();
+        break;
       case 'queue-view-log':
         queueViewLog();
         break;
@@ -10126,7 +10190,7 @@ a:hover {
         const it = findCartItem(file.cartId);
         if (it) {
           it.selected = !!el.checked;
-          saveCartSoon();
+          saveCartNow();
         }
       }
       syncLightboxSelection();
@@ -10140,13 +10204,13 @@ a:hover {
       toast(t('settingsSaved'), 'info');
     } else if (kind === 'setting-concurrency') {
       state.settings.concurrency = clampConcurrency(el.value);
-      saveSettingsSoon();
+      saveSettingsNow();
       log('info', 'settings', '并发数：' + state.settings.concurrency, { key: 'concurrency', value: state.settings.concurrency });
       render();
       pump();
     } else if (kind === 'setting-mode') {
       state.settings.downloadMode = el.value;
-      saveSettingsSoon();
+      saveSettingsNow();
       log('info', 'settings', '下载方式：' + state.settings.downloadMode, { key: 'downloadMode', value: state.settings.downloadMode });
       renderHeader();
       renderView();
@@ -10398,6 +10462,9 @@ a:hover {
     else if (route.type === 'creator') loadCreator(route.service, route.userId, { offset: route.offset || 0 });
     setInterval(checkRoute, 500);
     window.addEventListener('popstate', checkRoute);
+    window.addEventListener('pagehide', flushPendingSaves);
+    window.addEventListener('beforeunload', flushPendingSaves);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingSaves(); });
     try {
       const origPush = history.pushState;
       history.pushState = function () {
