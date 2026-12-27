@@ -1183,12 +1183,12 @@
     let m = /^\/([A-Za-z0-9_-]+)\/user\/([A-Za-z0-9_-]+)\/post\/([A-Za-z0-9_-]+)$/.exec(p);
     if (m) {
       const service = m[1].toLowerCase();
-      return { type: 'post', service: service, userId: m[2], postId: m[3], key: 'post:' + service + ':' + m[2] + ':' + m[3] };
+      return { type: 'post', service: service, userId: m[2], postId: m[3], key: postKey(service, m[2], m[3]) };
     }
     m = /^\/([A-Za-z0-9_-]+)\/user\/([A-Za-z0-9_-]+)$/.exec(p);
     if (m) {
       const service = m[1].toLowerCase();
-      return { type: 'creator', service: service, userId: m[2], key: 'creator:' + service + ':' + m[2] };
+      return { type: 'creator', service: service, userId: m[2], key: creatorKey(service, m[2]) };
     }
     return { type: 'other', key: 'other:' + p };
   }
@@ -1991,6 +1991,7 @@
       }
       let settled = false;
       let handle = null;
+      let lastProgressLog = 0;
       const finish = (fn, value) => { if (settled) return; settled = true; fn(value); };
       log('info', 'gm-call', 'GM_download 调用：' + task.filename, { url: task.url, name: task.filename, saveAs: false });
       try {
@@ -2015,7 +2016,11 @@
           },
           onprogress: (ev) => {
             if (ev && typeof ev === 'object') {
-              log('debug', 'gm-progress', 'GM_download onprogress', { loaded: ev.loaded, total: ev.total, lengthComputable: ev.lengthComputable });
+              const now = Date.now();
+              if (!lastProgressLog || now - lastProgressLog >= 1000) {
+                lastProgressLog = now;
+                log('debug', 'gm-progress', 'GM_download onprogress', { loaded: ev.loaded, total: ev.total, lengthComputable: ev.lengthComputable });
+              }
               hooks.onProgress(ev.loaded || 0, ev.lengthComputable ? (ev.total || 0) : 0);
             } else {
               log('debug', 'gm-progress', 'GM_download onprogress（无事件对象）', { type: typeof ev });
@@ -2063,6 +2068,7 @@
     return new Promise((resolve, reject) => {
       let settled = false;
       let req = null;
+      let lastProgressLog = 0;
       const finish = (fn, value) => { if (settled) return; settled = true; fn(value); };
       log('info', 'xhr-call', 'GM_xmlhttpRequest 请求：' + task.filename, { url: url, responseType: 'blob' });
       try {
@@ -2074,7 +2080,11 @@
           headers: { Referer: location.origin + '/', Accept: '*/*' },
           onprogress: (ev) => {
             if (ev && typeof ev === 'object') {
-              log('debug', 'xhr-progress', 'GM_xmlhttpRequest onprogress', { loaded: ev.loaded, total: ev.total, lengthComputable: ev.lengthComputable });
+              const now = Date.now();
+              if (!lastProgressLog || now - lastProgressLog >= 1000) {
+                lastProgressLog = now;
+                log('debug', 'xhr-progress', 'GM_xmlhttpRequest onprogress', { loaded: ev.loaded, total: ev.total, lengthComputable: ev.lengthComputable });
+              }
               hooks.onProgress(ev.loaded || 0, ev.lengthComputable ? (ev.total || 0) : 0);
             }
           },
@@ -7059,7 +7069,7 @@ a:hover {
 
   function cartHaystack(it) {
     const bits = [
-      it.name, it.url, it.postTitle, it.artist, it.postId, it.service, it.userId,
+      it.name, it.url, it.postTitle, it.artist, it.postId, it.postId ? '#' + it.postId : '', it.service, it.userId,
       it.kind, kindLabel(it.kind), it.providerLabel, it.host, it.linkSource,
       it.type === 'link' ? 'link 链接' : 'file 文件',
     ];
@@ -8342,7 +8352,7 @@ a:hover {
   function logListHtml() {
     const logs = state.logs;
     if (!logs.length) return '<div class="log-empty">' + esc(t('logEmpty')) + '</div>';
-    const list = logs.slice(-200).reverse();
+    const list = logs.slice(-MAX_LOGS).reverse();
     return list.map((e) => {
       const lvl = String(e.level || 'info');
       return '<div class="log-row log-row--' + esc(lvl) + '">' +
@@ -9133,7 +9143,7 @@ a:hover {
     if (route.type === 'post') {
       if (state.view === 'work' || state.panelOpen) state.view = 'work';
       state.creator = null;
-      const pk = route.key.slice(5);
+      const pk = postKey(route.service, route.userId, route.postId);
       const cached = !(opts && opts.force) ? state.postCache[pk] : null;
       if (cached) {
         state.post = cached;
@@ -9389,6 +9399,7 @@ a:hover {
         if (!it) break;
         if (it.service && it.userId && it.postId) {
           if (state.post && state.post.service === it.service && state.post.userId === it.userId && String(state.post.postId) === String(it.postId)) {
+            if (state.view !== 'work') state.backStack.push({ type: 'view', view: state.view });
             setView('work');
           } else {
             openPostFromView(it.service, it.userId, it.postId, { artist: it.artist || '' });
