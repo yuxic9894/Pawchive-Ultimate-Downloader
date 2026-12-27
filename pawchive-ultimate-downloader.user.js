@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.0
+// @version      0.3.1
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,14 +34,13 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.0';
+  const VERSION = '0.3.1';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
     settings: 'pud:settings:v1',
     queue: 'pud:queue:v1',
     history: 'pud:history:v1',
-    recent: 'pud:recent:v1',
     logs: 'pud:logs:v1',
     artists: 'pud:artists:v1',
     cart: 'pud:cart:v1',
@@ -69,7 +68,6 @@
   ];
   const CREATOR_PAGE_SIZE = 50;
   const MAX_HISTORY = 500;
-  const MAX_RECENT = 12;
   const MAX_LOGS = 800;
   const MAX_CACHE = 24;
   const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'heic', 'heif', 'svg', 'jfif'];
@@ -91,7 +89,6 @@
     'zh-CN': {
       appName: 'Pawchive 下载器',
       appFullName: 'Pawchive Ultimate Downloader',
-      navHome: '首页',
       navWork: '当前作品',
       navManager: '下载清单',
       navQueue: '下载队列',
@@ -116,24 +113,9 @@
       launcherTitle: '打开 Pawchive 下载器',
       menuOpen: '打开 Pawchive 下载器',
       menuQueue: '查看下载队列',
-      homeTitle: '首页',
-      homeSubtitle: '粘贴 Pawchive 链接，或查看最近访问',
-      homeHeroTitle: '粘贴 Pawchive 链接',
-      homeHeroDesc: '支持帖子链接与创作者链接，例如 https://pawchive.pw/patreon/user/121662835/post/179457462',
-      homeInputPlaceholder: 'https://pawchive.pw/{service}/user/{uid}/post/{pid}',
-      homeOpen: '打开链接',
-      homeInvalid: '无法识别的链接，请输入 Pawchive 帖子或创作者链接。',
-      homeCurrentTitle: '当前页面',
-      homeCurrentPost: '帖子页面',
-      homeCurrentCreator: '创作者页面',
-      homeCurrentOther: '其它页面',
-      homeCurrentOtherDesc: '当前页面不是帖子或创作者页面。你可以在上方粘贴链接，或直接浏览站点，脚本会自动识别帖子与创作者页面。',
-      homeViewWork: '查看当前作品',
-      homeRecentTitle: '最近记录',
-      homeRecentEmpty: '还没有最近记录。打开任意帖子或创作者页面后会显示在这里。',
-      homeRecentClear: '清空记录',
-      homeRecentPost: '帖子',
-      homeRecentCreator: '创作者',
+      workEmptyTitle: '在 pawchive.pw 打开帖子或创作者页面',
+      workEmptyDesc: '脚本会自动识别当前帖子或创作者页面。请直接浏览 pawchive.pw，打开任意帖子或创作者页面后回到这里。',
+      workEmptyRefresh: '重新识别当前页面',
       workTitle: '当前作品',
       workSubtitlePost: '帖子 · {service} / {uid}',
       workSubtitleCreator: '创作者 · {service} / {uid}',
@@ -178,6 +160,14 @@
       queuedToast: '已加入队列：{n} 个文件',
       filterEmpty: '当前筛选下没有条目',
       filterEmptyDesc: '切换到「全部」查看所有条目。',
+      workSearchPostsPlaceholder: '筛选帖子标题…',
+      workSearchFilesPlaceholder: '筛选文件名…',
+      workSearchClear: '清空筛选',
+      workSearchMatchPosts: '匹配 {shown} / {total} 篇',
+      workSearchMatchFiles: '匹配 {shown} / {total} 项',
+      workSearchEmptyTitle: '没有匹配的帖子',
+      workSearchEmptyDesc: '调整关键词或类型筛选，或清空筛选。',
+      workSearchEmptyFilesTitle: '没有匹配的文件',
       workDomFallback: '接口读取失败，已使用页面数据。',
       workCreatorPosts: '帖子列表',
       workCreatorTotal: '共 {n} 个帖子',
@@ -372,6 +362,12 @@
       cartAddedPartial: '已加入下载清单：新增 {added} 项，{dup} 项已存在',
       cartNoSelection: '请先选择要加入下载清单的条目',
       cartRemoveSelected: '移除所选 ({n})',
+      cartRemoveFromWork: '移除所选 ({n})',
+      cartRemoveFromWorkTitle: '将所选条目从下载清单移除',
+      cartRemovedFromWork: '已从下载清单移除 {n} 项',
+      cartNotInList: '所选条目不在下载清单中',
+      cartUndo: '撤销',
+      cartRestored: '已恢复 {n} 项',
       cartClear: '清空下载清单',
       cartClearConfirmTitle: '清空下载清单？',
       cartClearConfirmBody: '将移除下载清单中的 {n} 个条目，不会删除已下载到本地的文件。',
@@ -391,6 +387,17 @@
       cartSearchEmptyDesc: '调整关键词或类型筛选，或清空搜索。',
       cartSource: '来源',
       cartOpenPost: '打开来源帖子',
+      cartWorkFilterLabel: '作品筛选',
+      cartWorkAll: '全部作品 ({n})',
+      cartWorkCount: '{n} 个作品',
+      cartUnknownWork: '未知作品',
+      cartGroupCount: '{n} 项',
+      cartGroupSelect: '选择本组条目',
+      cartGroupDownload: '下载本组 ({n})',
+      cartGroupRemove: '移除本组 ({n})',
+      cartGroupCollapse: '折叠本组',
+      cartGroupExpand: '展开本组',
+      cartResetWorkFilter: '查看全部作品',
       cartPreview: '预览',
       cartLinkBadge: '帖',
       linkSelect: '选择此链接',
@@ -433,7 +440,6 @@
     en: {
       appName: 'Pawchive Downloader',
       appFullName: 'Pawchive Ultimate Downloader',
-      navHome: 'Home',
       navWork: 'Current',
       navManager: 'Download List',
       navQueue: 'Queue',
@@ -458,24 +464,9 @@
       launcherTitle: 'Open Pawchive Downloader',
       menuOpen: 'Open Pawchive Downloader',
       menuQueue: 'Open download queue',
-      homeTitle: 'Home',
-      homeSubtitle: 'Paste a Pawchive link or revisit recent works',
-      homeHeroTitle: 'Paste a Pawchive link',
-      homeHeroDesc: 'Supports post and creator links, e.g. https://pawchive.pw/patreon/user/121662835/post/179457462',
-      homeInputPlaceholder: 'https://pawchive.pw/{service}/user/{uid}/post/{pid}',
-      homeOpen: 'Open link',
-      homeInvalid: 'Unrecognized link. Enter a Pawchive post or creator URL.',
-      homeCurrentTitle: 'Current page',
-      homeCurrentPost: 'Post page',
-      homeCurrentCreator: 'Creator page',
-      homeCurrentOther: 'Other page',
-      homeCurrentOtherDesc: 'This page is not a post or creator page. Paste a link above or keep browsing; posts and creator pages are detected automatically.',
-      homeViewWork: 'Open current work',
-      homeRecentTitle: 'Recent',
-      homeRecentEmpty: 'No recent items yet. Open any post or creator page and it will appear here.',
-      homeRecentClear: 'Clear recent',
-      homeRecentPost: 'Post',
-      homeRecentCreator: 'Creator',
+      workEmptyTitle: 'Open a post or creator page on pawchive.pw',
+      workEmptyDesc: 'The script detects the current post or creator page automatically. Browse pawchive.pw, open any post or creator page, then come back here.',
+      workEmptyRefresh: 'Detect current page',
       workTitle: 'Current Work',
       workSubtitlePost: 'Post · {service} / {uid}',
       workSubtitleCreator: 'Creator · {service} / {uid}',
@@ -520,6 +511,14 @@
       queuedToast: 'Added {n} file(s) to queue',
       filterEmpty: 'No items in this filter',
       filterEmptyDesc: 'Switch to All to see every item.',
+      workSearchPostsPlaceholder: 'Filter post titles…',
+      workSearchFilesPlaceholder: 'Filter file names…',
+      workSearchClear: 'Clear filter',
+      workSearchMatchPosts: '{shown} of {total} posts matched',
+      workSearchMatchFiles: '{shown} of {total} items matched',
+      workSearchEmptyTitle: 'No matching posts',
+      workSearchEmptyDesc: 'Adjust the keyword or type filter, or clear the filter.',
+      workSearchEmptyFilesTitle: 'No matching files',
       workDomFallback: 'API failed; using page data instead.',
       workCreatorPosts: 'Posts',
       workCreatorTotal: '{n} posts',
@@ -714,6 +713,12 @@
       cartAddedPartial: 'Added {added} new item(s); {dup} already in list',
       cartNoSelection: 'Select items to add to the Download List first',
       cartRemoveSelected: 'Remove selected ({n})',
+      cartRemoveFromWork: 'Remove selected ({n})',
+      cartRemoveFromWorkTitle: 'Remove selected items from the Download List',
+      cartRemovedFromWork: 'Removed {n} item(s) from Download List',
+      cartNotInList: 'Selected items are not in the Download List',
+      cartUndo: 'Undo',
+      cartRestored: 'Restored {n} item(s)',
       cartClear: 'Clear Download List',
       cartClearConfirmTitle: 'Clear the Download List?',
       cartClearConfirmBody: 'Removes {n} items from the Download List. Files already saved locally are not deleted.',
@@ -733,6 +738,17 @@
       cartSearchEmptyDesc: 'Adjust the keywords or type filter, or clear the search.',
       cartSource: 'Source',
       cartOpenPost: 'Open source post',
+      cartWorkFilterLabel: 'Filter by work',
+      cartWorkAll: 'All works ({n})',
+      cartWorkCount: '{n} work(s)',
+      cartUnknownWork: 'Unknown work',
+      cartGroupCount: '{n} item(s)',
+      cartGroupSelect: 'Select items in this group',
+      cartGroupDownload: 'Download group ({n})',
+      cartGroupRemove: 'Remove group ({n})',
+      cartGroupCollapse: 'Collapse group',
+      cartGroupExpand: 'Expand group',
+      cartResetWorkFilter: 'Show all works',
       cartPreview: 'Preview',
       cartLinkBadge: 'P',
       linkSelect: 'Select link',
@@ -830,7 +846,6 @@
     settings: Object.assign({}, DEFAULT_SETTINGS),
     queue: [],
     history: [],
-    recent: [],
     logs: [],
     cart: [],
     cartQuery: '',
@@ -844,9 +859,14 @@
     postFilter: 'all',
     creatorFilter: 'all',
     managerFilter: 'all',
+    cartWorkFilter: 'all',
+    cartCollapsed: {},
     splitKey: '',
+    creatorQuery: '',
+    postQuery: '',
+    pageRouteKey: '',
     contentExpanded: false,
-    view: 'home',
+    view: 'work',
     panelOpen: false,
     paused: false,
     lightbox: null,
@@ -1173,25 +1193,6 @@
     return { type: 'other', key: 'other:' + p };
   }
 
-  function parseLinkInput(raw) {
-    let s = String(raw || '').trim();
-    if (!s) return null;
-    if (!/^https?:\/\//i.test(s)) {
-      if (s.charAt(0) === '/') s = location.origin + s;
-      else if (/^[A-Za-z0-9_-]+\/user\//i.test(s)) s = location.origin + '/' + s;
-      else return null;
-    }
-    let u;
-    try { u = new URL(s); } catch (e) { return null; }
-    if (!/^https?:$/.test(u.protocol)) return null;
-    const host = u.hostname.toLowerCase();
-    if (!/(^|\.)pawchive\.(pw|st)$/.test(host)) return null;
-    const route = parseRoute(u.pathname);
-    if (route.type === 'other') return null;
-    const path = u.pathname.replace(/\/+$/, '');
-    return { url: u.origin + path, path: path, route: route, sameOrigin: u.origin === location.origin };
-  }
-
   function postPageUrl(service, userId, postId) {
     return location.origin + '/' + service + '/user/' + userId + '/post/' + postId;
   }
@@ -1211,27 +1212,7 @@
     state.artistCache[k] = next;
     clearTimeout(saveArtistsTimer);
     saveArtistsTimer = setTimeout(() => storeSet(KEYS.artists, state.artistCache), 300);
-    if (next.avatar) syncRecentAvatar(service, userId, next.avatar);
     return next;
-  }
-
-  function syncRecentAvatar(service, userId, avatar) {
-    if (!avatar) return;
-    let changed = false;
-    state.recent.forEach((r) => {
-      if (r && r.service === service && r.userId === userId && r.avatar !== avatar) {
-        r.avatar = avatar;
-        changed = true;
-      }
-    });
-    if (changed) storeSet(KEYS.recent, state.recent);
-  }
-
-  function recentAvatar(r) {
-    if (!r) return '';
-    const a = state.artistCache[creatorKey(r.service, r.userId)];
-    if (a && a.avatar) return a.avatar;
-    return r.avatar || defaultAvatarUrl(r.service, r.userId);
   }
 
   function artistNameFor(service, userId) {
@@ -1682,10 +1663,15 @@
     if (keys.length > MAX_CACHE) delete state.creatorCache[keys[0]];
   }
 
+  function domMatchesRoute(key) {
+    return !!key && state.pageRouteKey === key;
+  }
+
   async function loadPost(service, userId, postId, opts) {
     opts = opts || {};
     const token = ++state.loadSeq;
     const pk = postKey(service, userId, postId);
+    const allowDom = opts.allowDom !== undefined ? !!opts.allowDom : domMatchesRoute(pk);
     const artistHint = opts.artist || artistNameFor(service, userId) || '';
     state.post = {
       type: 'post', service: service, userId: userId, postId: postId,
@@ -1694,6 +1680,7 @@
       sourceUrl: postPageUrl(service, userId, postId), originCreator: opts.originCreator || null,
     };
     state.postFilter = 'all';
+    state.postQuery = '';
     state.contentExpanded = false;
     state.splitKey = '';
     render();
@@ -1705,8 +1692,8 @@
       apiErr = e;
     }
     if (token !== state.loadSeq) return;
-    let domInfo = parsePostDom();
-    if (!raw && (!domInfo.files || !domInfo.files.length)) {
+    let domInfo = allowDom ? parsePostDom() : null;
+    if (allowDom && !raw && (!domInfo.files || !domInfo.files.length)) {
       await sleep(700);
       if (token !== state.loadSeq) return;
       domInfo = parsePostDom();
@@ -1722,39 +1709,44 @@
         rememberArtist(service, userId, post.artist, domAvatar || (cached ? cached.avatar : ''));
       }
       post.artistAvatar = avatarFor(service, userId);
-      addRecent({ type: 'post', service: service, userId: userId, postId: postId, title: post.title, artist: post.artist, avatar: post.artistAvatar });
-      log('info', 'post-loaded', '帖子：' + post.title, { id: postId, files: post.files.length, links: post.links.length, artist: post.artist, fromDom: false });
+      log('info', 'post-loaded', '帖子：' + post.title, { id: postId, files: post.files.length, links: post.links.length, artist: post.artist, fromDom: false, domUsed: !!domInfo });
     } else {
-      const domPost = normalizePost(null, { service: service, userId: userId, postId: postId, artist: artistHint, originCreator: opts.originCreator || null }, domInfo);
-      if (domPost.files.length || domPost.links.length) {
+      const domPost = allowDom ? normalizePost(null, { service: service, userId: userId, postId: postId, artist: artistHint, originCreator: opts.originCreator || null }, domInfo) : null;
+      if (domPost && (domPost.files.length || domPost.links.length)) {
         domPost.files.forEach((f) => { f.selected = true; });
         state.post = domPost;
         cachePost(domPost);
         if (domPost.artist || (domInfo && domInfo.avatar)) rememberArtist(service, userId, domPost.artist, (domInfo && domInfo.avatar) || '');
         domPost.artistAvatar = avatarFor(service, userId);
-        addRecent({ type: 'post', service: service, userId: userId, postId: postId, title: domPost.title, artist: domPost.artist, avatar: domPost.artistAvatar });
         log('warn', 'post-loaded', '接口失败，使用页面数据：' + domPost.title, { id: postId, files: domPost.files.length, links: domPost.links.length, error: apiErr ? apiErr.message : '' });
         toast(t('workDomFallback'), 'info');
       } else {
         state.post.status = 'error';
         state.post.error = apiErr ? apiErr.message : t('errUnknown');
-        state.post.title = (domInfo && domInfo.title) || t('untitled');
-        state.post.artist = (domInfo && domInfo.artist) || artistHint;
+        state.post.title = (domPost && domPost.title) || t('untitled');
+        state.post.artist = (domPost && domPost.artist) || artistHint;
         log('error', 'post-error', '读取帖子失败：' + postId, { error: state.post.error });
       }
     }
     render();
   }
 
-  async function loadCreator(service, userId) {
+  async function loadCreator(service, userId, opts) {
+    opts = opts || {};
     const token = ++state.loadSeq;
-    const meta = parseCreatorMetaDom();
+    const ck = creatorKey(service, userId);
+    const allowDom = opts.allowDom !== undefined ? !!opts.allowDom : domMatchesRoute(ck);
+    const cachedArtist = state.artistCache[ck] || {};
+    const meta = allowDom ? parseCreatorMetaDom() : { name: '', avatar: '', total: null };
     state.creator = {
       type: 'creator', service: service, userId: userId, status: 'loading', error: '',
-      name: meta.name || artistNameFor(service, userId) || '', avatar: meta.avatar || '', total: meta.total,
+      name: meta.name || cachedArtist.name || artistNameFor(service, userId) || '',
+      avatar: meta.avatar || cachedArtist.avatar || '',
+      total: meta.total,
       offset: 0, hasMore: false, posts: [], loadingMore: false,
     };
     state.creatorFilter = 'all';
+    state.creatorQuery = '';
     state.splitKey = '';
     render();
     let list = null;
@@ -1766,17 +1758,19 @@
     }
     if (token !== state.loadSeq) return;
     const c = state.creator;
-    const meta2 = parseCreatorMetaDom();
-    if (meta2.name) c.name = meta2.name;
-    if (meta2.avatar) c.avatar = meta2.avatar;
-    if (meta2.total !== null) c.total = meta2.total;
+    if (allowDom) {
+      const meta2 = parseCreatorMetaDom();
+      if (meta2.name) c.name = meta2.name;
+      if (meta2.avatar) c.avatar = meta2.avatar;
+      if (meta2.total !== null) c.total = meta2.total;
+    }
     if (Array.isArray(list)) {
       c.posts = list.map((p) => normalizeCreatorPost(p, { service: service, userId: userId }));
       c.offset = c.posts.length;
       c.hasMore = c.posts.length >= CREATOR_PAGE_SIZE;
       c.status = 'ready';
     } else {
-      const domPosts = parseCreatorDom(service, userId);
+      const domPosts = allowDom ? parseCreatorDom(service, userId) : [];
       if (domPosts.length) {
         c.posts = domPosts;
         c.offset = domPosts.length;
@@ -1794,10 +1788,8 @@
     if (c.status === 'ready') {
       const av = rememberArtist(service, userId, c.name, c.avatar || '');
       c.avatar = av.avatar || c.avatar || defaultAvatarUrl(service, userId);
-      syncRecentAvatar(service, userId, c.avatar);
       cacheCreator(c, 0);
-      addRecent({ type: 'creator', service: service, userId: userId, title: c.name, avatar: c.avatar });
-      log('info', 'creator-loaded', '创作者：' + c.name, { posts: c.posts.length, hasMore: c.hasMore, total: c.total });
+      log('info', 'creator-loaded', '创作者：' + c.name, { posts: c.posts.length, hasMore: c.hasMore, total: c.total, domUsed: allowDom });
     }
     render();
   }
@@ -1863,24 +1855,6 @@
       return post.files;
     })();
     return post._loadingFiles;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Recent records
-  // ---------------------------------------------------------------------------
-
-  function addRecent(item) {
-    const key = item.type === 'post'
-      ? ('post:' + item.service + ':' + item.userId + ':' + item.postId)
-      : ('creator:' + item.service + ':' + item.userId);
-    const existing = state.recent.find((r) => r && r.key === key) || {};
-    const rec = {
-      key: key, type: item.type, service: item.service, userId: item.userId,
-      postId: item.postId || '', title: item.title || existing.title || '', artist: item.artist || existing.artist || '',
-      avatar: item.avatar || existing.avatar || avatarFor(item.service, item.userId), time: Date.now(),
-    };
-    state.recent = [rec].concat(state.recent.filter((r) => r && r.key !== key)).slice(0, MAX_RECENT);
-    storeSet(KEYS.recent, state.recent);
   }
 
   // ---------------------------------------------------------------------------
@@ -2523,16 +2497,6 @@
     const h = storeGet(KEYS.history, []);
     if (Array.isArray(h)) {
       state.history = h.filter((x) => x && typeof x === 'object' && x.id && x.filename).slice(0, MAX_HISTORY);
-    }
-
-    const r = storeGet(KEYS.recent, []);
-    if (Array.isArray(r)) {
-      state.recent = r.filter((x) => x && typeof x === 'object' && x.key).slice(0, MAX_RECENT);
-      state.recent.forEach((rec) => {
-        if (rec.service && rec.userId && !state.artistCache[creatorKey(rec.service, rec.userId)]) {
-          state.artistCache[creatorKey(rec.service, rec.userId)] = { name: rec.artist || (rec.type === 'creator' ? rec.title : '') || '', avatar: rec.avatar || '' };
-        }
-      });
     }
 
     const cart = storeGet(KEYS.cart, []);
@@ -3462,14 +3426,18 @@ a:hover {
 
 .main-scroll::-webkit-scrollbar,
 .nav::-webkit-scrollbar,
-.lb-canvas::-webkit-scrollbar {
+.lb-canvas::-webkit-scrollbar,
+.split-list::-webkit-scrollbar,
+.split-detail::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 .main-scroll::-webkit-scrollbar-thumb,
 .nav::-webkit-scrollbar-thumb,
-.lb-canvas::-webkit-scrollbar-thumb {
+.lb-canvas::-webkit-scrollbar-thumb,
+.split-list::-webkit-scrollbar-thumb,
+.split-detail::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 8px;
   background: var(--scroll-thumb);
@@ -3770,184 +3738,6 @@ a:hover {
   min-height: 220px;
   color: var(--text-2);
   font-size: 12px;
-}
-
-/* Home */
-
-.home-hero {
-  padding: 18px 18px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-subtle);
-}
-
-.home-hero h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.home-hero p {
-  margin: 5px 0 0;
-  color: var(--text-2);
-  font-size: 11.5px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-
-.home-form {
-  display: flex;
-  gap: 8px;
-  margin-top: 13px;
-}
-
-.home-form .text-input {
-  flex: 1;
-  height: 36px;
-  background: var(--bg-window);
-  font-size: 12.5px;
-}
-
-.home-form .btn {
-  height: 36px;
-  padding: 0 16px;
-}
-
-.home-error {
-  margin: 8px 0 0;
-  color: var(--danger);
-  font-size: 11px;
-}
-
-.home-section {
-  margin-top: 20px;
-}
-
-.home-current {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-}
-
-.home-current-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg-subtle);
-  color: var(--text-2);
-}
-
-.home-current-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.home-current-copy strong {
-  display: block;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 650;
-}
-
-.home-current-copy span {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.recent-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg-window);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.recent-item:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
-}
-
-.recent-item:active {
-  background: var(--bg-active);
-}
-
-.recent-item:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.recent-icon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 8px;
-  background: var(--bg-inset);
-  color: var(--text-2);
-}
-
-.recent-icon .icon {
-  width: 15px;
-  height: 15px;
-}
-
-.recent-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.recent-title {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 550;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recent-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 1px;
-  overflow: hidden;
-  color: var(--text-3);
-  font-size: 10.5px;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-.recent-time {
-  flex: none;
-  color: var(--text-3);
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Work view */
@@ -4699,6 +4489,26 @@ a:hover {
 
 /* Download List (cart) */
 
+.work-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.work-search .cart-search-box {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.work-search-count {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .cart-search {
   display: flex;
   flex-direction: column;
@@ -4842,6 +4652,121 @@ a:hover {
 
 .cart-card .manager-source {
   margin-top: 2px;
+}
+
+.file-row--link .item-check {
+  margin-left: -2px;
+}
+
+.file-row--link.is-selected {
+  background: var(--accent-soft);
+}
+
+.cart-work-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cart-work-filter-label {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cart-work-filter-label .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.cart-work-filter .select-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.cart-work-filter-count {
+  flex: none;
+  color: var(--text-3);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.cart-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cart-group {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-window);
+}
+
+.cart-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.cart-group.is-collapsed .cart-group-head {
+  border-bottom: 0;
+}
+
+.cart-group-toggle {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.cart-group-source {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.cart-group-count {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-window);
+  color: var(--text-2);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.cart-group-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+}
+
+.cart-group-actions .btn {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.cart-group-body {
+  padding: 10px;
 }
 
 /* Lightbox */
@@ -5691,26 +5616,6 @@ a:hover {
 .toast--error .toast-dot { background: #ff453a; }
 .toast--info .toast-dot { background: #64a8ff; }
 
-/* Avatars (home current + recent) */
-
-.avatar-box {
-  position: relative;
-  overflow: hidden;
-}
-
-.avatar-box img {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.avatar-box.is-round {
-  border-radius: 50%;
-}
-
 /* Post navigation (back + breadcrumb) */
 
 .post-nav {
@@ -5943,11 +5848,31 @@ a:hover {
 
 /* Split view */
 
+.view--split {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.view--split > .post-nav,
+.view--split > .card,
+.view--split > .work-search,
+.view--split > .work-toolbar {
+  flex: none;
+}
+
+.view--split > .split-view {
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+
 .split-view {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 42%);
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
+  min-height: 0;
 }
 
 .split-list {
@@ -5955,6 +5880,11 @@ a:hover {
   flex-direction: column;
   gap: 5px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 .split-row {
@@ -6031,11 +5961,11 @@ a:hover {
 }
 
 .split-detail {
-  position: sticky;
-  top: 0;
-  align-self: start;
+  position: static;
   min-width: 0;
-  max-height: calc(100vh - 170px);
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -6083,12 +6013,23 @@ a:hover {
 }
 
 .split-detail-title {
+  display: -webkit-box;
   margin: 10px 0 0;
+  overflow: hidden;
   color: var(--text);
   font-size: 13px;
   font-weight: 650;
   line-height: 19px;
   overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.split-detail-title--post {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .split-detail-title.mono {
@@ -6458,13 +6399,30 @@ a:hover {
     display: none;
   }
 
+  .view--split {
+    display: block;
+    height: auto;
+  }
+
+  .view--split > .split-view {
+    min-height: 0;
+  }
+
   .split-view {
     grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .split-list {
+    overflow: visible;
+    padding-right: 0;
   }
 
   .split-detail {
     position: static;
+    height: auto;
     max-height: none;
+    overflow: visible;
   }
 
   .item-row {
@@ -6684,7 +6642,6 @@ a:hover {
     shadow.addEventListener('click', onClick);
     shadow.addEventListener('change', onChange);
     shadow.addEventListener('input', onInput);
-    shadow.addEventListener('submit', onSubmit);
     shadow.addEventListener('keydown', onKeydown);
     shadow.addEventListener('error', onImgError, true);
     document.addEventListener('keydown', onDocKeydown, true);
@@ -6753,8 +6710,14 @@ a:hover {
   }
 
   function postVisibleItems(post, filter) {
+    const q = String(state.postQuery || '').trim().toLowerCase();
     const items = postItems(post);
-    return filter === 'all' ? items : items.filter((it) => it.kind === filter);
+    return items.filter((it) => {
+      if (filter !== 'all' && it.kind !== filter) return false;
+      if (!q) return true;
+      const hay = it.type === 'file' ? it.file.name : (it.link.name + ' ' + it.link.url);
+      return String(hay || '').toLowerCase().indexOf(q) >= 0;
+    });
   }
 
   function selectedWorkItems() {
@@ -6780,9 +6743,21 @@ a:hover {
     return selectedWorkItems().filter((it) => it.type === 'file').length;
   }
 
+  function selectedCartIds() {
+    const ids = [];
+    selectedWorkItems().forEach((it) => {
+      if (it.type === 'file') ids.push(cartItemKey({ type: 'file', url: it.file.url }));
+      else if (it.type === 'link') ids.push(cartItemKey({ type: 'link', url: it.link.url }));
+    });
+    const inCart = {};
+    state.cart.forEach((it) => { inCart[it.id] = 1; });
+    return ids.filter((id) => inCart[id]);
+  }
+
   function postSelection(post) {
-    const files = post.files || [];
-    const links = post.links || [];
+    const content = creatorPostContent(post);
+    const files = content.files;
+    const links = content.links;
     const total = files.length + links.length;
     const sel = files.filter((f) => f.selected).length + links.filter((l) => l.selected).length;
     return { total: total, sel: sel, all: total > 0 && sel === total, some: sel > 0 && sel < total };
@@ -6907,9 +6882,58 @@ a:hover {
     return state.cart.find((it) => it.id === id) || null;
   }
 
+  function cartWorkKey(it) {
+    if (it.service && it.userId && it.postId) return it.service + ':' + it.userId + ':' + it.postId;
+    if (it.sourceUrl) return 'url:' + it.sourceUrl;
+    return 'unknown';
+  }
+
+  function cartWorkLabel(group) {
+    const bits = [];
+    if (group.artist) bits.push(group.artist);
+    if (group.postTitle) bits.push(group.postTitle);
+    if (group.postId) bits.push('#' + group.postId);
+    return bits.join(' · ') || t('cartUnknownWork');
+  }
+
+  function cartWorkGroups(items) {
+    const map = {};
+    const order = [];
+    (items || []).forEach((it) => {
+      const key = cartWorkKey(it);
+      if (!map[key]) {
+        map[key] = {
+          key: key,
+          artist: it.artist || '',
+          postTitle: it.postTitle || '',
+          postId: it.postId || '',
+          service: it.service || '',
+          userId: it.userId || '',
+          sourceUrl: it.sourceUrl || '',
+          items: [],
+        };
+        order.push(key);
+      }
+      map[key].items.push(it);
+    });
+    return order.map((k) => map[k]);
+  }
+
+  function cartBaseItems() {
+    const work = state.cartWorkFilter || 'all';
+    const parsed = cartQueryState();
+    const ast = parsed.ok ? parsed.ast : null;
+    return state.cart.filter((it) => {
+      if (work !== 'all' && cartWorkKey(it) !== work) return false;
+      if (!ast) return true;
+      return evalBoolean(ast, cartHaystack(it));
+    });
+  }
+
   function cartCounts() {
-    const counts = { all: state.cart.length, image: 0, video: 0, archive: 0, link: 0, other: 0 };
-    state.cart.forEach((it) => { counts[it.kind] = (counts[it.kind] || 0) + 1; });
+    const base = cartBaseItems();
+    const counts = { all: base.length, image: 0, video: 0, archive: 0, link: 0, other: 0 };
+    base.forEach((it) => { counts[it.kind] = (counts[it.kind] || 0) + 1; });
     return counts;
   }
 
@@ -7048,13 +7072,7 @@ a:hover {
 
   function cartVisibleItems() {
     const filter = state.managerFilter;
-    const parsed = cartQueryState();
-    const ast = parsed.ok ? parsed.ast : null;
-    return state.cart.filter((it) => {
-      if (filter !== 'all' && it.kind !== filter) return false;
-      if (!ast) return true;
-      return evalBoolean(ast, cartHaystack(it));
-    });
+    return cartBaseItems().filter((it) => filter === 'all' || it.kind === filter);
   }
 
   function cartSelectedVisible() {
@@ -7120,7 +7138,6 @@ a:hover {
     const qActive = state.queue.filter((x) => x.status === 'downloading' || x.status === 'queued').length;
     const paused = state.queue.filter((x) => x.status === 'paused').length;
     const items = [
-      { view: 'home', icon: 'home', label: t('navHome'), badge: '', accent: false },
       { view: 'work', icon: 'layers', label: t('navWork'), badge: (state.post || state.creator) ? (sel > 0 ? String(sel) : (workCount > 0 ? String(workCount) : '')) : '', accent: sel > 0 },
       { view: 'manager', icon: 'cart', label: t('navManager'), badge: state.cart.length > 0 ? String(state.cart.length) : '', accent: false },
       { view: 'queue', icon: 'list', label: t('navQueue'), badge: (qActive + paused) > 0 ? String(qActive + paused) : '', accent: qActive > 0 },
@@ -7182,10 +7199,7 @@ a:hover {
     let title = '';
     let sub = '';
     let actions = '';
-    if (state.view === 'home') {
-      title = t('homeTitle');
-      sub = t('homeSubtitle');
-    } else if (state.view === 'work') {
+    if (state.view === 'work') {
       title = t('workTitle');
       if (state.post) sub = t('workSubtitlePost', { service: serviceLabel(state.post.service), uid: state.post.userId });
       else if (state.creator) sub = t('workSubtitleCreator', { service: serviceLabel(state.creator.service), uid: state.creator.userId });
@@ -7260,8 +7274,7 @@ a:hover {
     let focusKey = '';
     if (active && active.getAttribute) focusKey = active.getAttribute('data-focus-key') || '';
     let html = '';
-    if (state.view === 'home') html = viewHome();
-    else if (state.view === 'work') html = viewWork();
+    if (state.view === 'work') html = viewWork();
     else if (state.view === 'manager') html = viewManager();
     else if (state.view === 'queue') html = viewQueue();
     else if (state.view === 'history') html = viewHistory();
@@ -7270,74 +7283,6 @@ a:hover {
     lastRenderedView = state.view;
     els.view.scrollTop = sameView ? scrollTop : 0;
     afterRender(focusKey);
-  }
-
-  // ---------------------------------------------------------------------------
-  // UI: Home view
-  // ---------------------------------------------------------------------------
-
-  function avatarBoxHtml(service, userId, avatar, iconName, cls) {
-    const src = avatar || avatarFor(service, userId);
-    return '<span class="' + cls + ' avatar-box">' + (src ? '<img src="' + safeUrl(src) + '" alt="" data-fallback-hide="1">' : '') + icon(iconName) + '</span>';
-  }
-
-  function viewHome() {
-    const route = state.route || parseRoute();
-    let current = '';
-    if (route.type === 'post') {
-      const title = state.post && state.post.title ? state.post.title : ('/' + route.service + '/user/' + route.userId + '/post/' + route.postId);
-      const avatar = (state.post && state.post.artistAvatar) || avatarFor(route.service, route.userId);
-      current = '<div class="card home-current">' +
-        avatarBoxHtml(route.service, route.userId, avatar, 'layers', 'home-current-icon') +
-        '<div class="home-current-copy"><strong>' + esc(t('homeCurrentPost')) + '</strong><span>' + esc(title) + '</span></div>' +
-        '<button class="btn btn--secondary btn--sm" type="button" data-action="nav" data-view="work" data-focus-key="home-work">' + esc(t('homeViewWork')) + '</button>' +
-      '</div>';
-    } else if (route.type === 'creator') {
-      const name = state.creator && state.creator.name ? state.creator.name : ('/' + route.service + '/user/' + route.userId);
-      const avatar = (state.creator && state.creator.avatar) || avatarFor(route.service, route.userId);
-      current = '<div class="card home-current">' +
-        avatarBoxHtml(route.service, route.userId, avatar, 'user', 'home-current-icon is-round') +
-        '<div class="home-current-copy"><strong>' + esc(t('homeCurrentCreator')) + '</strong><span>' + esc(name) + '</span></div>' +
-        '<button class="btn btn--secondary btn--sm" type="button" data-action="nav" data-view="work" data-focus-key="home-work">' + esc(t('homeViewWork')) + '</button>' +
-      '</div>';
-    } else {
-      current = '<div class="card home-current">' +
-        '<span class="home-current-icon">' + icon('link') + '</span>' +
-        '<div class="home-current-copy"><strong>' + esc(t('homeCurrentOther')) + '</strong><span>' + esc(t('homeCurrentOtherDesc')) + '</span></div>' +
-      '</div>';
-    }
-    let recent = '';
-    if (state.recent.length) {
-      recent = '<div class="recent-list">' + state.recent.map((r, i) => {
-        const isPost = r.type === 'post';
-        const title = r.title || (isPost ? ('#' + r.postId) : r.userId);
-        const meta = isPost
-          ? [t('homeRecentPost'), serviceLabel(r.service), r.artist || ('#' + r.postId)].filter(Boolean).join(' · ')
-          : [t('homeRecentCreator'), serviceLabel(r.service), '#' + r.userId].join(' · ');
-        return '<button class="recent-item" type="button" data-action="home-open-recent" data-index="' + i + '" data-focus-key="recent-' + i + '">' +
-          avatarBoxHtml(r.service, r.userId, recentAvatar(r), isPost ? 'layers' : 'user', 'recent-icon' + (isPost ? '' : ' is-round')) +
-          '<span class="recent-copy"><span class="recent-title">' + esc(title) + '</span><span class="recent-meta">' + esc(meta) + '</span></span>' +
-          '<span class="recent-time">' + esc(formatShortTime(r.time)) + '</span>' +
-        '</button>';
-      }).join('') + '</div>';
-    } else {
-      recent = '<div class="card empty-state" style="min-height:170px"><div class="empty-icon">' + icon('clock') + '</div><h3>' + esc(t('homeRecentTitle')) + '</h3><p>' + esc(t('homeRecentEmpty')) + '</p></div>';
-    }
-    return '<div class="view">' +
-      '<section class="home-hero">' +
-        '<h3>' + esc(t('homeHeroTitle')) + '</h3>' +
-        '<p>' + esc(t('homeHeroDesc')) + '</p>' +
-        '<form class="home-form" data-form="home">' +
-          '<input class="text-input" type="text" data-input="home-url" data-focus-key="home-url" placeholder="' + esc(t('homeInputPlaceholder')) + '" autocomplete="off" spellcheck="false" aria-label="' + esc(t('homeHeroTitle')) + '">' +
-          '<button class="btn btn--primary btn--md" type="submit" data-focus-key="home-submit">' + icon('arrow-right') + esc(t('homeOpen')) + '</button>' +
-        '</form>' +
-        '<p class="home-error" id="pud-home-error" hidden></p>' +
-      '</section>' +
-      '<section class="home-section"><div class="section-head"><h3>' + esc(t('homeCurrentTitle')) + '</h3></div>' + current + '</section>' +
-      '<section class="home-section"><div class="section-head"><h3>' + esc(t('homeRecentTitle')) + '</h3><span class="count">' + state.recent.length + '</span><span class="spacer"></span>' +
-        (state.recent.length ? '<button class="btn btn--text" type="button" data-action="home-clear-recent" data-focus-key="home-clear-recent">' + icon('trash') + esc(t('homeRecentClear')) + '</button>' : '') +
-      '</div>' + recent + '</section>' +
-    '</div>';
   }
 
   // ---------------------------------------------------------------------------
@@ -7497,7 +7442,7 @@ a:hover {
       const l = item.link;
       return '<div class="split-detail"><div class="split-detail-inner">' +
         '<div class="split-preview"><span class="media-placeholder">' + icon('link') + '<span>' + esc(l.providerLabel || t('fileKindLink')) + '</span></span></div>' +
-        '<h3 class="split-detail-title">' + esc(l.name) + '</h3>' +
+        '<h3 class="split-detail-title" title="' + esc(l.name) + '">' + esc(l.name) + '</h3>' +
         '<div class="split-meta">' +
           '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaUrl')) + '</span><span class="meta-val mono">' + esc(l.url) + '</span></div>' +
           (l.providerLabel ? '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaProvider')) + '</span><span class="meta-val">' + esc(l.providerLabel) + '</span></div>' : '') +
@@ -7523,7 +7468,7 @@ a:hover {
     const badge = fileStatusBadge(f);
     return '<div class="split-detail"><div class="split-detail-inner">' +
       '<div class="split-preview">' + preview + '</div>' +
-      '<h3 class="split-detail-title mono">' + esc(f.name) + '</h3>' +
+      '<h3 class="split-detail-title mono" title="' + esc(f.name) + '">' + esc(f.name) + '</h3>' +
       '<div class="split-meta">' +
         '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaType')) + '</span><span class="meta-val">' + esc(kindLabel(f.kind)) + '</span></div>' +
         '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaSize')) + '</span><span class="meta-val">' + esc(size || t('taskUnknownSize')) + '</span></div>' +
@@ -7547,7 +7492,7 @@ a:hover {
   function viewWork() {
     if (state.post) return viewPost();
     if (state.creator) return viewCreator();
-    return '<div class="view"><div class="card empty-state"><div class="empty-icon">' + icon('layers') + '</div><h3>' + esc(t('workSubtitleNone')) + '</h3><p>' + esc(t('homeCurrentOtherDesc')) + '</p><div class="empty-actions"><button class="btn btn--primary btn--md" type="button" data-action="nav" data-view="home">' + icon('link') + esc(t('navHome')) + '</button></div></div></div>';
+    return '<div class="view"><div class="card empty-state"><div class="empty-icon">' + icon('layers') + '</div><h3>' + esc(t('workEmptyTitle')) + '</h3><p>' + esc(t('workEmptyDesc')) + '</p><div class="empty-actions"><button class="btn btn--primary btn--md" type="button" data-action="work-refresh" data-focus-key="work-refresh-empty">' + icon('refresh') + esc(t('workEmptyRefresh')) + '</button></div></div></div>';
   }
 
   function backLabel() {
@@ -7587,6 +7532,9 @@ a:hover {
     const visible = postVisibleItems(post, filter);
     const selected = countSelected();
     const selectedFiles = files.filter((f) => f.selected).length;
+    const selectedLinks = (post.links || []).filter((l) => l.selected).length;
+    const selectedDownloadable = selectedFiles + selectedLinks;
+    const selectedInCart = selectedCartIds().length;
     const contentText = stripHtml(post.content);
     const creatorName = post.artist || artistNameFor(post.service, post.userId) || serviceLabel(post.service);
     const avatarUrl = post.artistAvatar || avatarFor(post.service, post.userId);
@@ -7622,25 +7570,31 @@ a:hover {
       '</div>' +
     '</div>';
 
+    const search = workSearchHtml('post-query', state.postQuery, t('workSearchFilesPlaceholder'), t('workSearchMatchFiles', { shown: visible.length, total: counts.all }), 'post-clear-query');
     const toolbar = '<div class="work-toolbar">' +
       filterTabsHtml(filter, counts, 'work-filter') +
       viewSwitchHtml() +
       '<div class="toolbar-group">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="work-select-all" data-focus-key="work-select-all">' + icon('check') + esc(t('selectAll')) + '</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="work-invert" data-focus-key="work-invert">' + icon('refresh') + esc(t('invertSelection')) + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="work-remove-cart" data-focus-key="work-remove-cart" title="' + esc(t('cartRemoveFromWorkTitle')) + '"' + (selectedInCart ? '' : ' disabled') + '>' + icon('trash') + esc(t('cartRemoveFromWork', { n: selectedInCart })) + '</button>' +
       '</div>' +
       '<div class="toolbar-right">' +
         '<span class="selection-text">' + esc(t('selectedCount', { n: selected })) + '</span>' +
         '<button class="btn btn--secondary btn--md" type="button" data-action="work-add-cart" data-focus-key="work-add-cart"' + (selected ? '' : ' disabled') + '>' + icon('cart') + esc(t('cartAdd', { n: selected })) + '</button>' +
-        '<button class="btn btn--primary btn--md" type="button" data-action="work-download-selected" data-focus-key="work-download"' + (selectedFiles ? '' : ' disabled') + '>' + icon('download') + esc(t('downloadSelected', { n: selectedFiles })) + '</button>' +
+        '<button class="btn btn--primary btn--md" type="button" data-action="work-download-selected" data-focus-key="work-download"' + (selectedDownloadable ? '' : ' disabled') + '>' + icon('download') + esc(t('downloadSelected', { n: selectedDownloadable })) + '</button>' +
       '</div>' +
     '</div>';
 
     let body = '';
+    const hasPostQuery = !!String(state.postQuery || '').trim();
     if (!counts.all) {
       body = '<div class="card empty-state"><div class="empty-icon">' + icon('inbox') + '</div><h3>' + esc(t('workNoFiles')) + '</h3><p>' + esc(t('workNoFilesDesc')) + '</p></div>';
     } else if (!visible.length) {
-      body = '<div class="card empty-state"><div class="empty-icon">' + icon('inbox') + '</div><h3>' + esc(t('filterEmpty')) + '</h3><p>' + esc(t('filterEmptyDesc')) + '</p><div class="empty-actions"><button class="btn btn--secondary btn--md" type="button" data-action="work-filter" data-filter="all">' + esc(t('filterAll')) + '</button></div></div>';
+      body = '<div class="card empty-state"><div class="empty-icon">' + icon(hasPostQuery ? 'search' : 'inbox') + '</div><h3>' + esc(hasPostQuery ? t('workSearchEmptyFilesTitle') : t('filterEmpty')) + '</h3><p>' + esc(hasPostQuery ? t('workSearchEmptyDesc') : t('filterEmptyDesc')) + '</p><div class="empty-actions">' +
+        (hasPostQuery ? '<button class="btn btn--secondary btn--md" type="button" data-action="post-clear-query">' + icon('x') + esc(t('workSearchClear')) + '</button>' : '') +
+        (filter !== 'all' ? '<button class="btn btn--secondary btn--md" type="button" data-action="work-filter" data-filter="all">' + esc(t('filterAll')) + '</button>' : '') +
+        '</div></div>';
     } else if (state.settings.viewMode === 'split') {
       let current = visible.find((it) => it.key === state.splitKey);
       if (!current) { current = visible[0]; state.splitKey = current.key; }
@@ -7650,7 +7604,8 @@ a:hover {
     } else {
       body = '<div class="item-list">' + visible.map((it, i) => (it.type === 'link' ? linkListRowHtml(it, i, {}) : fileListRowHtml(it, i, {}))).join('') + '</div>';
     }
-    return '<div class="view">' + nav + head + toolbar + body + '</div>';
+    const splitActive = state.settings.viewMode === 'split' && visible.length > 0;
+    return '<div class="view' + (splitActive ? ' view--split' : '') + '">' + nav + head + search + toolbar + body + '</div>';
   }
 
   // ---------------------------------------------------------------------------
@@ -7668,7 +7623,8 @@ a:hover {
   }
 
   function creatorLinkRowHtml(l, post, li, pi) {
-    return '<div class="file-row file-row--link">' +
+    return '<div class="file-row file-row--link' + (l.selected ? ' is-selected' : '') + '">' +
+      '<label class="item-check"><input class="input-check" type="checkbox" data-change="creator-link" data-post="' + esc(post.id) + '" data-key="' + esc(l.key) + '" data-focus-key="clink-' + (pi === undefined ? 's' : pi) + '-' + li + '"' + (l.selected ? ' checked' : '') + ' aria-label="' + esc(t('linkSelect')) + '"></label>' +
       '<span class="file-row-link-icon">' + icon('link') + '</span>' +
       '<span class="file-row-link-copy">' +
         '<span class="file-row-name" title="' + esc(l.name) + '">' + esc(l.name) + (l.providerLabel ? ' <span class="chip chip--accent">' + esc(l.providerLabel) + '</span>' : '') + '</span>' +
@@ -7743,8 +7699,23 @@ a:hover {
 
   function creatorVisiblePosts(c) {
     const filter = state.creatorFilter;
-    if (filter === 'all') return c.posts;
-    return c.posts.filter((p) => postCounts(p)[filter] > 0);
+    const q = String(state.creatorQuery || '').trim().toLowerCase();
+    return c.posts.filter((p) => {
+      if (filter !== 'all' && postCounts(p)[filter] <= 0) return false;
+      if (q && String(p.title || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+
+  function workSearchHtml(kind, value, placeholder, countText, clearAction) {
+    const has = !!String(value || '').trim();
+    return '<div class="work-search">' +
+      '<div class="cart-search-box">' + icon('search') +
+        '<input class="text-input" type="text" data-input="' + kind + '" data-focus-key="' + kind + '" value="' + esc(value || '') + '" placeholder="' + esc(placeholder) + '" autocomplete="off" spellcheck="false" aria-label="' + esc(placeholder) + '">' +
+        (has ? '<button class="btn btn--ghost btn--sm cart-search-clear" type="button" data-action="' + clearAction + '" data-focus-key="' + clearAction + '">' + icon('x') + esc(t('workSearchClear')) + '</button>' : '') +
+      '</div>' +
+      (countText ? '<span class="work-search-count">' + esc(countText) + '</span>' : '') +
+    '</div>';
   }
 
   function creatorSplitDetailHtml(post) {
@@ -7772,7 +7743,7 @@ a:hover {
       : '<span class="media-placeholder">' + icon(content.links.length && !content.files.length ? 'link' : 'image') + '</span>';
     return '<div class="split-detail"><div class="split-detail-inner">' +
       '<div class="split-preview">' + preview + '</div>' +
-      '<h3 class="split-detail-title">' + esc(post.title) + '</h3>' +
+      '<h3 class="split-detail-title split-detail-title--post" title="' + esc(post.title) + '">' + esc(post.title) + '</h3>' +
       '<div class="split-meta">' +
         '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaSource')) + '</span><span class="meta-val">' + esc(c ? c.name : '') + '</span></div>' +
         (post.published ? '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaDate')) + '</span><span class="meta-val">' + esc(formatDateTime(post.published)) + '</span></div>' : '') +
@@ -7829,6 +7800,9 @@ a:hover {
     c.posts.forEach((p) => { if (p.files) allFiles.push.apply(allFiles, p.files); });
     const selected = countSelected();
     const selectedFiles = allFiles.filter((f) => f.selected).length;
+    const selectedLinks = c.posts.reduce((n, p) => n + (p.links || []).filter((l) => l.selected).length, 0);
+    const selectedDownloadable = selectedFiles + selectedLinks;
+    const selectedInCart = selectedCartIds().length;
     const avatar = c.avatar || avatarFor(c.service, c.userId);
     const head = '<div class="card">' +
       '<div class="creator-head">' +
@@ -7849,24 +7823,30 @@ a:hover {
     '</div>';
     const counts = creatorFilterCounts(c);
     const visiblePosts = creatorVisiblePosts(c);
+    const search = workSearchHtml('creator-query', state.creatorQuery, t('workSearchPostsPlaceholder'), t('workSearchMatchPosts', { shown: visiblePosts.length, total: c.posts.length }), 'creator-clear-query');
     const toolbar = '<div class="work-toolbar">' +
       filterTabsHtml(state.creatorFilter, counts, 'creator-filter') +
       viewSwitchHtml() +
       '<div class="toolbar-group">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="creator-select-all" data-focus-key="creator-select-all">' + icon('check') + esc(t('selectAll')) + '</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="creator-invert" data-focus-key="creator-invert">' + icon('refresh') + esc(t('invertSelection')) + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="work-remove-cart" data-focus-key="work-remove-cart" title="' + esc(t('cartRemoveFromWorkTitle')) + '"' + (selectedInCart ? '' : ' disabled') + '>' + icon('trash') + esc(t('cartRemoveFromWork', { n: selectedInCart })) + '</button>' +
       '</div>' +
       '<div class="toolbar-right">' +
         '<span class="selection-text">' + esc(t('selectedCount', { n: selected })) + '</span>' +
         '<button class="btn btn--secondary btn--md" type="button" data-action="work-add-cart" data-focus-key="work-add-cart"' + (selected ? '' : ' disabled') + '>' + icon('cart') + esc(t('cartAdd', { n: selected })) + '</button>' +
-        '<button class="btn btn--primary btn--md" type="button" data-action="work-download-selected" data-focus-key="work-download"' + (selectedFiles ? '' : ' disabled') + '>' + icon('download') + esc(t('downloadSelected', { n: selectedFiles })) + '</button>' +
+        '<button class="btn btn--primary btn--md" type="button" data-action="work-download-selected" data-focus-key="work-download"' + (selectedDownloadable ? '' : ' disabled') + '>' + icon('download') + esc(t('downloadSelected', { n: selectedDownloadable })) + '</button>' +
       '</div>' +
     '</div>';
     let body = '';
+    const hasCreatorQuery = !!String(state.creatorQuery || '').trim();
     if (!c.posts.length) {
       body = '<div class="card empty-state"><div class="empty-icon">' + icon('inbox') + '</div><h3>' + esc(t('creatorEmpty')) + '</h3><p>' + esc(t('creatorEmptyDesc')) + '</p></div>';
     } else if (!visiblePosts.length) {
-      body = '<div class="card empty-state"><div class="empty-icon">' + icon('inbox') + '</div><h3>' + esc(t('filterEmpty')) + '</h3><p>' + esc(t('filterEmptyDesc')) + '</p><div class="empty-actions"><button class="btn btn--secondary btn--md" type="button" data-action="creator-filter" data-filter="all">' + esc(t('filterAll')) + '</button></div></div>';
+      body = '<div class="card empty-state"><div class="empty-icon">' + icon(hasCreatorQuery ? 'search' : 'inbox') + '</div><h3>' + esc(hasCreatorQuery ? t('workSearchEmptyTitle') : t('filterEmpty')) + '</h3><p>' + esc(hasCreatorQuery ? t('workSearchEmptyDesc') : t('filterEmptyDesc')) + '</p><div class="empty-actions">' +
+        (hasCreatorQuery ? '<button class="btn btn--secondary btn--md" type="button" data-action="creator-clear-query">' + icon('x') + esc(t('workSearchClear')) + '</button>' : '') +
+        (state.creatorFilter !== 'all' ? '<button class="btn btn--secondary btn--md" type="button" data-action="creator-filter" data-filter="all">' + esc(t('filterAll')) + '</button>' : '') +
+        '</div></div>';
     } else if (state.settings.viewMode === 'split') {
       body = creatorSplitHtml(visiblePosts);
     } else {
@@ -7877,25 +7857,56 @@ a:hover {
         ? '<button class="btn btn--secondary btn--md' + (c.loadingMore ? ' is-busy' : '') + '" type="button" data-action="work-load-more" data-focus-key="work-load-more">' + (c.loadingMore ? '<span class="spinner"></span>' + esc(t('workLoadingMore')) : icon('chevron-down') + esc(t('workLoadMore'))) + '</button>'
         : '<span>' + esc(t('workNoMore')) + '</span>') + '</div>';
     }
-    return '<div class="view">' + head + toolbar + body + '</div>';
+    const splitActive = state.settings.viewMode === 'split' && visiblePosts.length > 0;
+    return '<div class="view' + (splitActive ? ' view--split' : '') + '">' + head + search + toolbar + body + '</div>';
   }
 
   // ---------------------------------------------------------------------------
   // UI: Download List (persistent cart)
   // ---------------------------------------------------------------------------
 
-  function cartSourceHtml(item, focusKey) {
-    const pid = item.postId || '';
-    const bits = [];
-    if (item.artist) bits.push(item.artist);
-    if (item.postTitle) bits.push(item.postTitle);
-    if (pid) bits.push('#' + pid);
-    const label = bits.join(' · ') || t('cartSource');
-    const fk = focusKey ? ' data-focus-key="' + esc(focusKey) + '"' : '';
-    if (pid && item.service && item.userId) {
-      return '<button class="cart-source-link" type="button" data-action="cart-open-post" data-id="' + esc(item.id) + '"' + fk + ' title="' + esc(t('cartOpenPost')) + '">' + icon('layers') + '<span>' + esc(label) + '</span></button>';
+  function cartGroupHtml(group, idx) {
+    const items = group.items;
+    const collapsed = !!state.cartCollapsed[group.key];
+    const selCount = items.filter((it) => it.selected).length;
+    const allSel = items.length > 0 && selCount === items.length;
+    const someSel = selCount > 0 && selCount < items.length;
+    const first = items[0] || {};
+    const label = cartWorkLabel(group);
+    const canOpen = !!(first.service && first.userId && first.postId);
+    const sourceHtml = canOpen
+      ? '<button class="cart-source-link cart-group-source" type="button" data-action="cart-open-post" data-id="' + esc(first.id) + '" data-focus-key="cart-group-src-' + idx + '" title="' + esc(t('cartOpenPost')) + '">' + icon('layers') + '<span>' + esc(label) + '</span></button>'
+      : '<span class="cart-source-text cart-group-source">' + icon('layers') + '<span>' + esc(label) + '</span></span>';
+    const head = '<div class="cart-group-head">' +
+      '<button class="btn btn--ghost btn--sm cart-group-toggle" type="button" data-action="cart-toggle-group" data-group="' + esc(group.key) + '" data-focus-key="cart-group-toggle-' + idx + '" aria-expanded="' + (collapsed ? 'false' : 'true') + '" title="' + esc(collapsed ? t('cartGroupExpand') : t('cartGroupCollapse')) + '" aria-label="' + esc(collapsed ? t('cartGroupExpand') : t('cartGroupCollapse')) + '">' + icon(collapsed ? 'chevron-right' : 'chevron-down') + '</button>' +
+      '<label class="item-check" title="' + esc(t('cartGroupSelect')) + '"><input class="input-check" type="checkbox" data-change="cart-group-select" data-group="' + esc(group.key) + '" data-focus-key="cart-group-check-' + idx + '"' + (allSel ? ' checked' : '') + (someSel ? ' data-indeterminate="1"' : '') + ' aria-label="' + esc(t('cartGroupSelect')) + '"></label>' +
+      sourceHtml +
+      '<span class="cart-group-count">' + esc(t('cartGroupCount', { n: items.length })) + '</span>' +
+      '<div class="cart-group-actions">' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="cart-group-download" data-group="' + esc(group.key) + '" data-focus-key="cart-group-dl-' + idx + '">' + icon('download') + esc(t('cartGroupDownload', { n: items.length })) + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="cart-group-remove" data-group="' + esc(group.key) + '" data-focus-key="cart-group-rm-' + idx + '" title="' + esc(t('cartGroupRemove', { n: items.length })) + '" aria-label="' + esc(t('cartGroupRemove', { n: items.length })) + '">' + icon('trash') + '</button>' +
+      '</div>' +
+    '</div>';
+    let body = '';
+    if (!collapsed) {
+      const filter = state.managerFilter;
+      if (filter === 'image' || filter === 'video') {
+        body = '<div class="manager-grid">' + items.map((it, i) => cartCardHtml(it, i)).join('') + '</div>';
+      } else if (filter === 'archive' || filter === 'other' || filter === 'link') {
+        body = '<div class="item-list">' + items.map((it, i) => cartRowHtml(it, i)).join('') + '</div>';
+      } else {
+        const media = items.filter((it) => it.type === 'file' && (it.kind === 'image' || it.kind === 'video'));
+        const otherFiles = items.filter((it) => it.type === 'file' && (it.kind === 'archive' || it.kind === 'other'));
+        const links = items.filter((it) => it.kind === 'link');
+        if (media.length) body += '<div class="manager-grid">' + media.map((it, i) => cartCardHtml(it, i)).join('') + '</div>';
+        if (otherFiles.length) body += '<div class="section-head" style="margin-top:12px"><h3>' + esc(t('sectionArchives')) + '</h3><span class="count">' + otherFiles.length + '</span></div><div class="item-list">' + otherFiles.map((it, i) => cartRowHtml(it, i + media.length)).join('') + '</div>';
+        if (links.length) body += '<div class="section-head" style="margin-top:12px"><h3>' + esc(t('sectionLinks')) + '</h3><span class="count">' + links.length + '</span></div><div class="item-list">' + links.map((it, i) => cartRowHtml(it, i + media.length + otherFiles.length)).join('') + '</div>';
+      }
     }
-    return '<span class="cart-source-text">' + icon('layers') + '<span>' + esc(label) + '</span></span>';
+    return '<section class="cart-group' + (collapsed ? ' is-collapsed' : '') + '" data-cart-group="' + esc(group.key) + '">' +
+      head +
+      (collapsed ? '' : '<div class="cart-group-body">' + body + '</div>') +
+    '</section>';
   }
 
   function cartLinkIconHtml(item, focusKey) {
@@ -7940,7 +7951,7 @@ a:hover {
       '<div class="item-copy">' +
         '<div class="item-name"><span class="' + (isLink ? '' : 'mono') + '" title="' + esc(item.name) + '">' + esc(item.name) + '</span></div>' +
         urlLine +
-        '<div class="item-meta">' + meta + '<span class="dot">·</span>' + cartSourceHtml(item, 'cart-src-' + idx) + '</div>' +
+        '<div class="item-meta">' + meta + '</div>' +
       '</div>' +
       actions +
     '</div>';
@@ -7959,7 +7970,6 @@ a:hover {
       '<div class="card-caption">' +
         '<div class="card-title" title="' + esc(item.name) + '">' + esc(item.name) + '</div>' +
         '<div class="card-meta">' + meta + '</div>' +
-        '<div class="manager-source">' + cartSourceHtml(item, 'cart-card-src-' + idx) + '</div>' +
         '<div class="cart-card-actions">' +
           '<button class="btn btn--secondary btn--sm" type="button" data-action="cart-item-download" data-id="' + esc(item.id) + '" data-focus-key="cart-card-dl-' + idx + '">' + icon('download') + esc(t('itemDownload')) + '</button>' +
           '<button class="btn btn--ghost btn--sm" type="button" data-action="cart-item-remove" data-id="' + esc(item.id) + '" data-focus-key="cart-card-rm-' + idx + '" title="' + esc(t('cartRemove')) + '" aria-label="' + esc(t('cartRemove')) + '">' + icon('trash') + '</button>' +
@@ -7970,6 +7980,8 @@ a:hover {
 
   function viewManager() {
     const all = state.cart;
+    const workGroupsAll = cartWorkGroups(all);
+    if (state.cartWorkFilter !== 'all' && !workGroupsAll.some((g) => g.key === state.cartWorkFilter)) state.cartWorkFilter = 'all';
     const counts = cartCounts();
     const filter = state.managerFilter;
     const parsed = cartQueryState();
@@ -7978,10 +7990,17 @@ a:hover {
     if (!all.length) {
       return '<div class="view"><div class="card empty-state"><div class="empty-icon">' + icon('cart') + '</div><h3>' + esc(t('managerEmpty')) + '</h3><p>' + esc(t('managerEmptyDesc')) + '</p><div class="empty-actions"><button class="btn btn--primary btn--md" type="button" data-action="nav" data-view="work">' + icon('layers') + esc(t('cartEmptyAction')) + '</button></div></div></div>';
     }
+    const workOptions = '<option value="all"' + (state.cartWorkFilter === 'all' ? ' selected' : '') + '>' + esc(t('cartWorkAll', { n: all.length })) + '</option>' +
+      workGroupsAll.map((g) => '<option value="' + esc(g.key) + '"' + (state.cartWorkFilter === g.key ? ' selected' : '') + '>' + esc(cartWorkLabel(g) + ' (' + g.items.length + ')') + '</option>').join('');
     const search = '<div class="cart-search">' +
       '<div class="cart-search-box">' + icon('search') +
         '<input class="text-input" type="text" data-input="cart-query" data-focus-key="cart-query" value="' + esc(state.cartQuery) + '" placeholder="' + esc(t('cartSearchPlaceholder')) + '" autocomplete="off" spellcheck="false" aria-label="' + esc(t('cartSearchPlaceholder')) + '">' +
         (state.cartQuery ? '<button class="btn btn--ghost btn--sm cart-search-clear" type="button" data-action="cart-clear-query" data-focus-key="cart-clear-query">' + icon('x') + esc(t('cartSearchClear')) + '</button>' : '') +
+      '</div>' +
+      '<div class="cart-work-filter">' +
+        '<label class="cart-work-filter-label" for="pud-cart-work">' + icon('layers') + esc(t('cartWorkFilterLabel')) + '</label>' +
+        '<select class="select-control select-control--sm" id="pud-cart-work" data-change="cart-work-filter" data-focus-key="cart-work-filter" aria-label="' + esc(t('cartWorkFilterLabel')) + '">' + workOptions + '</select>' +
+        '<span class="cart-work-filter-count">' + esc(t('cartWorkCount', { n: workGroupsAll.length })) + '</span>' +
       '</div>' +
       '<p class="helper cart-search-hint">' + esc(t('cartSearchHint')) + '</p>' +
       (!parsed.ok ? '<p class="cart-search-error" role="alert">' + esc(t('cartSearchError', { detail: parsed.error })) + '</p>' : '') +
@@ -8006,24 +8025,11 @@ a:hover {
       content = '<div class="card empty-state"><div class="empty-icon">' + icon(hasQuery ? 'search' : 'inbox') + '</div><h3>' + esc(hasQuery ? t('cartSearchEmpty') : t('filterEmpty')) + '</h3><p>' + esc(hasQuery ? t('cartSearchEmptyDesc') : t('filterEmptyDesc')) + '</p><div class="empty-actions">' +
         (hasQuery ? '<button class="btn btn--secondary btn--md" type="button" data-action="cart-clear-query">' + icon('x') + esc(t('cartSearchClear')) + '</button>' : '') +
         (filter !== 'all' ? '<button class="btn btn--secondary btn--md" type="button" data-action="cart-filter" data-filter="all">' + esc(t('filterAll')) + '</button>' : '') +
+        (state.cartWorkFilter !== 'all' ? '<button class="btn btn--secondary btn--md" type="button" data-action="cart-work-filter-reset">' + icon('layers') + esc(t('cartResetWorkFilter')) + '</button>' : '') +
       '</div></div>';
-    } else if (filter === 'image' || filter === 'video') {
-      content = '<div class="manager-grid">' + visible.map((it, i) => cartCardHtml(it, i)).join('') + '</div>';
-    } else if (filter === 'archive' || filter === 'other' || filter === 'link') {
-      content = '<div class="item-list">' + visible.map((it, i) => cartRowHtml(it, i)).join('') + '</div>';
     } else {
-      const media = visible.filter((it) => it.type === 'file' && (it.kind === 'image' || it.kind === 'video'));
-      const otherFiles = visible.filter((it) => it.type === 'file' && (it.kind === 'archive' || it.kind === 'other'));
-      const links = visible.filter((it) => it.kind === 'link');
-      if (media.length) {
-        content += '<div class="manager-grid">' + media.map((it, i) => cartCardHtml(it, i)).join('') + '</div>';
-      }
-      if (otherFiles.length) {
-        content += '<div class="section-head" style="margin-top:16px"><h3>' + esc(t('sectionArchives')) + '</h3><span class="count">' + otherFiles.length + '</span></div><div class="item-list">' + otherFiles.map((it, i) => cartRowHtml(it, i + media.length)).join('') + '</div>';
-      }
-      if (links.length) {
-        content += '<div class="section-head" style="margin-top:16px"><h3>' + esc(t('sectionLinks')) + '</h3><span class="count">' + links.length + '</span></div><div class="item-list">' + links.map((it, i) => cartRowHtml(it, i + media.length + otherFiles.length)).join('') + '</div>';
-      }
+      const groups = cartWorkGroups(visible);
+      content = '<div class="cart-groups">' + groups.map((g, i) => cartGroupHtml(g, i)).join('') + '</div>';
     }
     return '<div class="view">' + search + toolbar + content + '</div>';
   }
@@ -8501,7 +8507,7 @@ a:hover {
     if (!els) return;
     state.panelOpen = true;
     if (view) state.view = view;
-    else if (!state.view) state.view = (state.route && state.route.type !== 'other') ? 'work' : 'home';
+    else if (!state.view) state.view = 'work';
     render();
     try { els.panel.focus({ preventScroll: true }); } catch (e) { try { els.panel.focus(); } catch (e2) { /* ignore */ } }
   }
@@ -8530,40 +8536,6 @@ a:hover {
     if (view !== 'manager' && state.lightbox) closeLightbox();
     render();
     els.view.scrollTop = 0;
-  }
-
-  function navigateTo(url, sameOrigin, path) {
-    if (sameOrigin) {
-      try {
-        history.pushState({}, '', path);
-      } catch (e) {
-        location.href = url;
-        return;
-      }
-      lastHref = location.href;
-      if (state.view === 'home' || state.view === 'work') state.view = 'work';
-      handleRouteChange({ force: true });
-      render();
-    } else {
-      location.href = url;
-    }
-  }
-
-  function handleHomeSubmit() {
-    const input = els.shadow.querySelector('[data-input="home-url"]');
-    const errEl = els.shadow.getElementById('pud-home-error');
-    const parsed = parseLinkInput(input ? input.value : '');
-    if (!parsed) {
-      if (errEl) {
-        errEl.textContent = t('homeInvalid');
-        errEl.hidden = false;
-      }
-      if (input) input.focus();
-      return;
-    }
-    if (errEl) errEl.hidden = true;
-    if (input) input.value = '';
-    navigateTo(parsed.url, parsed.sameOrigin, parsed.path);
   }
 
   function refreshWork() {
@@ -8620,7 +8592,8 @@ a:hover {
     loadPost(c.service, c.userId, post.id, { artist: c.name, originCreator: { service: c.service, userId: c.userId, name: c.name } });
   }
 
-  function openPostFromView(service, userId, postId) {
+  function openPostFromView(service, userId, postId, opts) {
+    opts = opts || {};
     const fromView = state.view;
     if (state.view !== 'work') {
       state.backStack.push({ type: 'view', view: state.view });
@@ -8629,7 +8602,7 @@ a:hover {
     }
     state.view = 'work';
     log('info', 'nav', '面板内打开帖子：' + postId, { from: fromView, service: service, userId: userId });
-    loadPost(service, userId, postId, { artist: artistNameFor(service, userId) });
+    loadPost(service, userId, postId, { artist: opts.artist || artistNameFor(service, userId) });
   }
 
   function openCreatorPage(service, userId) {
@@ -8740,8 +8713,9 @@ a:hover {
     if (!c || c.status !== 'ready') return;
     creatorVisiblePosts(c).forEach((p) => {
       if (!p.filesLoaded) return;
-      (p.files || []).forEach((f) => { f.selected = checked; });
-      (p.links || []).forEach((l) => { l.selected = checked; });
+      const content = creatorPostContent(p);
+      content.files.forEach((f) => { f.selected = checked; });
+      content.links.forEach((l) => { l.selected = checked; });
     });
     renderBackground();
   }
@@ -8751,8 +8725,9 @@ a:hover {
     if (!c || c.status !== 'ready') return;
     creatorVisiblePosts(c).forEach((p) => {
       if (!p.filesLoaded) return;
-      (p.files || []).forEach((f) => { f.selected = !f.selected; });
-      (p.links || []).forEach((l) => { l.selected = !l.selected; });
+      const content = creatorPostContent(p);
+      content.files.forEach((f) => { f.selected = !f.selected; });
+      content.links.forEach((l) => { l.selected = !l.selected; });
     });
     renderBackground();
   }
@@ -8820,46 +8795,67 @@ a:hover {
     state.cart = state.cart.filter((it) => !set[it.id]);
     const removed = before - state.cart.length;
     if (!removed) return 0;
+    if (!state.cart.length) {
+      state.cartWorkFilter = 'all';
+      state.cartCollapsed = {};
+    }
     saveCartNow();
     log('info', 'cart-remove', '移除下载清单条目：' + removed, { removed: removed, total: state.cart.length });
     renderBackground();
     return removed;
   }
 
+  function copySelectedLinks(links) {
+    const urls = (links || []).map((l) => l.url).filter(Boolean);
+    if (!urls.length) return;
+    copyText(urls.join('\n')).then((ok) => {
+      toast(ok ? t('cartLinksCopied', { n: urls.length }) : t('cartLinksCopyFailed'), ok ? 'success' : 'error');
+      log(ok ? 'info' : 'warn', 'copy-url', ok ? '复制所选链接：' + urls.length : '复制所选链接失败', { count: urls.length });
+    });
+  }
+
   function downloadSelected() {
     if (state.post && state.post.status === 'ready') {
       const files = state.post.files.filter((f) => f.selected);
-      if (!files.length) {
+      const links = (state.post.links || []).filter((l) => l.selected);
+      if (!files.length && !links.length) {
         toast(t('noSelection'), 'info');
         return;
       }
-      enqueueFiles(files, {
-        service: state.post.service, userId: state.post.userId, postId: state.post.postId,
-        title: state.post.title, artist: state.post.artist, published: state.post.published, sourceUrl: state.post.sourceUrl,
-      });
+      if (files.length) {
+        enqueueFiles(files, {
+          service: state.post.service, userId: state.post.userId, postId: state.post.postId,
+          title: state.post.title, artist: state.post.artist, published: state.post.published, sourceUrl: state.post.sourceUrl,
+        });
+      }
+      if (links.length) copySelectedLinks(links);
       return;
     }
     if (state.creator && state.creator.status === 'ready') {
       const c = state.creator;
       let added = 0;
+      const links = [];
       c.posts.forEach((p) => {
         const files = (p.files || []).filter((f) => f.selected);
-        if (!files.length) return;
         files.forEach((f) => {
           state.queue.push(makeTask(f, { service: c.service, userId: c.userId, postId: p.id, title: p.title, artist: c.name, published: p.published, sourceUrl: p.sourceUrl }));
           added += 1;
         });
+        (p.links || []).forEach((l) => { if (l.selected) links.push(l); });
       });
-      if (!added) {
+      if (!added && !links.length) {
         toast(t('noSelection'), 'info');
         return;
       }
-      log('info', 'enqueue', '加入队列：' + added + ' 个文件', { count: added, from: 'creator' });
-      saveQueueSoon();
-      pump();
-      renderBackground();
-      updateLauncher();
-      toast(t('queuedToast', { n: added }), 'success');
+      if (added) {
+        log('info', 'enqueue', '加入队列：' + added + ' 个文件', { count: added, from: 'creator' });
+        saveQueueSoon();
+        pump();
+        renderBackground();
+        updateLauncher();
+        toast(t('queuedToast', { n: added }), 'success');
+      }
+      if (links.length) copySelectedLinks(links);
       return;
     }
     toast(t('noSelection'), 'info');
@@ -8920,8 +8916,9 @@ a:hover {
       await ensurePostFiles(post);
       if (state.creator !== c) return;
     }
-    (post.files || []).forEach((f) => { f.selected = checked; });
-    (post.links || []).forEach((l) => { l.selected = checked; });
+    const content = creatorPostContent(post);
+    content.files.forEach((f) => { f.selected = checked; });
+    content.links.forEach((l) => { l.selected = checked; });
     renderBackground();
   }
 
@@ -8934,8 +8931,9 @@ a:hover {
       await ensurePostFiles(post);
       if (state.creator !== c) return;
     }
-    const files = post.files || [];
-    const links = post.links || [];
+    const content = creatorPostContent(post);
+    const files = content.files;
+    const links = content.links;
     const allSel = (files.length + links.length) > 0 && files.every((f) => f.selected) && links.every((l) => l.selected);
     files.forEach((f) => { f.selected = !allSel; });
     links.forEach((l) => { l.selected = !allSel; });
@@ -9074,6 +9072,8 @@ a:hover {
     });
     if (!ok) return;
     state.cart = [];
+    state.cartWorkFilter = 'all';
+    state.cartCollapsed = {};
     saveCartNow();
     log('info', 'cart-clear', '清空下载清单');
     renderBackground();
@@ -9100,6 +9100,11 @@ a:hover {
     saveSettingsNow();
     log('info', 'settings', '恢复默认文件名模板', { key: 'template', value: state.settings.template });
     renderView();
+    const input = els.shadow.getElementById('pud-tpl');
+    if (input) {
+      input.value = state.settings.template;
+      try { input.focus(); } catch (e) { /* ignore */ }
+    }
     toast(t('settingsSaved'), 'info');
   }
 
@@ -9126,7 +9131,7 @@ a:hover {
     if (state.post && state.post.status === 'ready') cachePost(state.post);
     closeLightbox();
     if (route.type === 'post') {
-      if (state.view === 'work' || state.view === 'home' || state.panelOpen) state.view = 'work';
+      if (state.view === 'work' || state.panelOpen) state.view = 'work';
       state.creator = null;
       const pk = route.key.slice(5);
       const cached = !(opts && opts.force) ? state.postCache[pk] : null;
@@ -9139,7 +9144,7 @@ a:hover {
         loadPost(route.service, route.userId, route.postId, { artist: artistNameFor(route.service, route.userId) });
       }
     } else if (route.type === 'creator') {
-      if (state.view === 'work' || state.view === 'home' || state.panelOpen) state.view = 'work';
+      if (state.view === 'work' || state.panelOpen) state.view = 'work';
       state.post = null;
       const ck = creatorKey(route.service, route.userId);
       if (!(opts && opts.force) && state.creatorCache[ck]) {
@@ -9150,7 +9155,6 @@ a:hover {
     } else {
       state.post = null;
       state.creator = null;
-      if (state.view === 'work' || state.view === 'home') state.view = 'home';
       render();
     }
     updateLauncher();
@@ -9188,22 +9192,6 @@ a:hover {
       case 'nav':
         setView(actionEl.getAttribute('data-view'));
         break;
-      case 'home-open-recent': {
-        const idx = parseInt(actionEl.getAttribute('data-index'), 10);
-        const r = state.recent[idx];
-        if (r) {
-          const path = r.type === 'post'
-            ? ('/' + r.service + '/user/' + r.userId + '/post/' + r.postId)
-            : ('/' + r.service + '/user/' + r.userId);
-          navigateTo(location.origin + path, true, path);
-        }
-        break;
-      }
-      case 'home-clear-recent':
-        state.recent = [];
-        storeSet(KEYS.recent, state.recent);
-        renderView();
-        break;
       case 'work-refresh':
         refreshWork();
         break;
@@ -9227,6 +9215,13 @@ a:hover {
       case 'work-add-cart':
         addSelectedToCart();
         break;
+      case 'work-remove-cart': {
+        const ids = selectedCartIds();
+        const removed = removeCartItems(ids);
+        if (removed) toast(t('cartRemovedFromWork', { n: removed }), 'info');
+        else toast(t('cartNotInList'), 'info');
+        break;
+      }
       case 'work-toggle-content':
         state.contentExpanded = !state.contentExpanded;
         renderView();
@@ -9289,6 +9284,22 @@ a:hover {
         state.splitKey = '';
         renderView();
         break;
+      case 'creator-clear-query':
+        state.creatorQuery = '';
+        renderView();
+        {
+          const input = els.shadow.querySelector('[data-input="creator-query"]');
+          if (input) input.focus();
+        }
+        break;
+      case 'post-clear-query':
+        state.postQuery = '';
+        renderView();
+        {
+          const input = els.shadow.querySelector('[data-input="post-query"]');
+          if (input) input.focus();
+        }
+        break;
       case 'creator-select-all':
         creatorSelectVisible(true);
         break;
@@ -9324,6 +9335,29 @@ a:hover {
       case 'cart-clear':
         confirmClearCart();
         break;
+      case 'cart-toggle-group': {
+        const key = actionEl.getAttribute('data-group') || '';
+        if (state.cartCollapsed[key]) delete state.cartCollapsed[key];
+        else state.cartCollapsed[key] = true;
+        renderView();
+        break;
+      }
+      case 'cart-group-download': {
+        const key = actionEl.getAttribute('data-group') || '';
+        downloadCartItems(cartVisibleItems().filter((it) => cartWorkKey(it) === key));
+        break;
+      }
+      case 'cart-group-remove': {
+        const key = actionEl.getAttribute('data-group') || '';
+        const ids = cartVisibleItems().filter((it) => cartWorkKey(it) === key).map((it) => it.id);
+        const removed = removeCartItems(ids);
+        if (removed) toast(t('cartRemoved', { n: removed }), 'info');
+        break;
+      }
+      case 'cart-work-filter-reset':
+        state.cartWorkFilter = 'all';
+        renderView();
+        break;
       case 'cart-item-remove': {
         const removed = removeCartItems([actionEl.getAttribute('data-id')]);
         if (removed) toast(t('cartRemoved', { n: removed }), 'info');
@@ -9357,7 +9391,7 @@ a:hover {
           if (state.post && state.post.service === it.service && state.post.userId === it.userId && String(state.post.postId) === String(it.postId)) {
             setView('work');
           } else {
-            openPostFromView(it.service, it.userId, it.postId);
+            openPostFromView(it.service, it.userId, it.postId, { artist: it.artist || '' });
           }
         } else if (it.sourceUrl) {
           window.open(it.sourceUrl, '_blank', 'noopener');
@@ -9493,6 +9527,23 @@ a:hover {
         it.selected = !!el.checked;
         renderBackground();
       }
+    } else if (kind === 'cart-work-filter') {
+      state.cartWorkFilter = el.value || 'all';
+      renderView();
+    } else if (kind === 'cart-group-select') {
+      const key = el.getAttribute('data-group') || '';
+      const checked = !!el.checked;
+      cartVisibleItems().forEach((it) => { if (cartWorkKey(it) === key) it.selected = checked; });
+      renderBackground();
+    } else if (kind === 'creator-link') {
+      const post = findCreatorPost(el.getAttribute('data-post'));
+      if (post) {
+        const link = (post.links || []).find((l) => l.key === el.getAttribute('data-key'));
+        if (link) {
+          link.selected = !!el.checked;
+          renderBackground();
+        }
+      }
     } else if (kind === 'post-select') {
       handlePostSelect(el.getAttribute('data-post'), !!el.checked);
     } else if (kind === 'creator-file') {
@@ -9560,7 +9611,8 @@ a:hover {
         state.settings.template = el.value.trim();
         saveSettingsNow();
         log('info', 'settings', '文件名模板：' + state.settings.template, { key: 'template', value: state.settings.template });
-        renderView();
+        const prev = els.shadow.getElementById('pud-tpl-preview');
+        if (prev) prev.textContent = t('settingsTemplatePreview', { name: templatePreview() });
       }
     }
   }
@@ -9586,17 +9638,24 @@ a:hover {
         input.focus();
         try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
       }
-    } else if (kind === 'home-url') {
-      const err = els.shadow.getElementById('pud-home-error');
-      if (err) err.hidden = true;
-    }
-  }
-
-  function onSubmit(e) {
-    const form = e.target;
-    if (form && form.getAttribute && form.getAttribute('data-form') === 'home') {
-      e.preventDefault();
-      handleHomeSubmit();
+    } else if (kind === 'creator-query') {
+      state.creatorQuery = el.value;
+      const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+      renderView();
+      const input = els.shadow.querySelector('[data-input="creator-query"]');
+      if (input) {
+        input.focus();
+        try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+      }
+    } else if (kind === 'post-query') {
+      state.postQuery = el.value;
+      const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+      renderView();
+      const input = els.shadow.querySelector('[data-input="post-query"]');
+      if (input) {
+        input.focus();
+        try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+      }
     }
   }
 
@@ -9719,7 +9778,8 @@ a:hover {
     if (!mount()) return;
     const route = parseRoute();
     state.route = route;
-    state.view = route.type === 'other' ? 'home' : 'work';
+    state.pageRouteKey = route.key;
+    state.view = 'work';
     render();
     const info = (typeof GM_info !== 'undefined' && GM_info) ? GM_info : null;
     log('info', 'startup', '脚本启动 v' + VERSION, {
