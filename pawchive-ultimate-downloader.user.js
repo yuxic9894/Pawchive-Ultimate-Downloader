@@ -28,7 +28,7 @@
 // @connect      pawchive.st
 // @connect      *.pawchive.st
 // @noframes
-// @license      MIT
+// @license      GPL-3.0-only
 // ==/UserScript==
 
 (() => {

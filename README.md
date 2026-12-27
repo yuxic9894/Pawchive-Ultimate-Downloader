@@ -29,4 +29,8 @@
 
 ## License
 
-MIT License
+GNU General Public License v3.0（GPL-3.0）。完整许可全文见 [LICENSE](LICENSE)。
+
+All versions of this project, including previously published versions, are licensed under GPL-3.0.
+
+本项目所有版本（包括此前已发布的版本）均以 GPL-3.0 授权。

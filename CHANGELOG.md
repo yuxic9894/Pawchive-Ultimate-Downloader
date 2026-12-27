@@ -2,6 +2,10 @@
 
 All notable changes will be documented here.
 
+## License — 2026-12-27
+
+- 许可变更：项目许可由 MIT 改为 GNU General Public License v3.0（GPL-3.0-only）；本项目所有版本（包括此前已发布的版本）均以 GPL-3.0 授权（仓库仅 yuxic9894 一位作者，无 tag / release，不重写 git 历史）。新增 `LICENSE`（GNU GPL v3.0 官方全文，逐字取自 gnu.org），脚本头部 `@license` 改为 `GPL-3.0-only`，`README.md` License 段改为 GPL-3.0 并指向 `LICENSE`。
+
 ## [0.3.13] - 2026-12-27
 
 - 修复分栏视图返回创作者后左侧列表未定位到选中作品：新增 `state.splitScrollToActive` 标志与 `scrollSplitListToActive()`，`renderView()` 渲染后若标志为 true 且分栏激活，找到 `.split-list` 中的 `.split-row.is-active` 行，仅调整 `.split-list.scrollTop`（居中；已完全可见时不滚动，不调用 `scrollIntoView`，不带动外层 `.main-scroll`），然后清除标志。
