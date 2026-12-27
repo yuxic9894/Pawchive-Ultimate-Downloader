@@ -2,6 +2,13 @@
 
 All notable changes will be documented here.
 
+## [0.3.6] - 2026-12-27
+
+- 默认视图改为分栏：`DEFAULT_SETTINGS.viewMode = 'split'`；新增 `viewModeRev: 2` 版本标记，`loadPersisted` 发现旧设置缺少该标记时一次性将已保存的 `list` 默认值切到 `split` 并写回，之后用户手动切换「列表 / 分栏」会被保留。
+- 切换分类不改变分栏选中作品：`creator-filter` 不再清空 `state.splitKey`；`creatorSplitHtml` 优先从 `state.creator.posts`（全部帖子）按 `splitKey` 查找当前作品，即使它不在当前筛选结果中也继续显示其详情，只有 `splitKey` 为空或对应帖子不存在时才回退到筛选结果第一个。
+- 创作者作品详情按分类分组显示全部条目：`creatorPostContent` 返回全部 files + links，新增 `creatorFilteredContent` 供筛选感知选择使用（`postSelection`、`handlePostSelect`、`togglePostSelectAll`、`creatorSelectVisible`、`creatorInvertVisible` 仍只作用于当前筛选类型）；分栏详情与列表展开按 图片 / 视频 / 压缩包 / 链接 / 其它 分组（图标 + 分类名 + 数量 + 条目行，空组跳过），当前筛选分类排第一，其余按默认顺序；筛选只决定哪些作品有该分类。
+- 更新 `docs/TESTING.md`（默认分栏、切换分类保留选中作品、分组显示与筛选感知选择检查项）。
+
 ## [0.3.5] - 2026-12-27
 
 - 修复中文输入法 BUG：`cart-query` / `creator-query` / `post-query` 搜索框在 IME 组合期间不再触发 `renderView()` 重建输入框，拼音不会混入查询（如「银狼」不再变成「银狼langlanlalyinyingyinyiy」）。

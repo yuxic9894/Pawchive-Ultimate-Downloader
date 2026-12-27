@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.5
+// @version      0.3.6
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.5';
+  const VERSION = '0.3.6';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -53,7 +53,8 @@
     lang: 'zh-CN',
     theme: 'auto',
     downloadMode: 'auto',
-    viewMode: 'list',
+    viewMode: 'split',
+    viewModeRev: 2,
   };
   const TEMPLATE_TOKENS = ['{artist}', '{user_id}', '{service}', '{post_id}', '{title}', '{page}', '{name}', '{ext}', '{date}'];
   const TEMPLATE_VARS = [
@@ -2493,22 +2494,27 @@
 
   function loadPersisted() {
     const s = storeGet(KEYS.settings, {});
-    let migratedTemplate = false;
+    let migratedSettings = false;
     if (s && typeof s === 'object') {
       if (Number(s.templateRev) === DEFAULT_SETTINGS.templateRev) {
         if (typeof s.template === 'string' && s.template.trim()) state.settings.template = s.template.trim();
       } else {
-        migratedTemplate = true;
+        migratedSettings = true;
       }
       if (s.templateMode === 'custom' || s.templateMode === 'default') state.settings.templateMode = s.templateMode;
       if (s.concurrency !== undefined && isFinite(Number(s.concurrency))) state.settings.concurrency = clampConcurrency(Number(s.concurrency));
       if (s.lang === 'zh-CN' || s.lang === 'en') state.settings.lang = s.lang;
       if (s.theme === 'auto' || s.theme === 'light' || s.theme === 'dark') state.settings.theme = s.theme;
       if (s.downloadMode === 'auto' || s.downloadMode === 'gm' || s.downloadMode === 'xhr') state.settings.downloadMode = s.downloadMode;
-      if (s.viewMode === 'list' || s.viewMode === 'split') state.settings.viewMode = s.viewMode;
-      else state.settings.viewMode = 'list';
+      if (Number(s.viewModeRev) === DEFAULT_SETTINGS.viewModeRev) {
+        if (s.viewMode === 'list' || s.viewMode === 'split') state.settings.viewMode = s.viewMode;
+        else state.settings.viewMode = 'split';
+      } else {
+        state.settings.viewMode = 'split';
+        migratedSettings = true;
+      }
     }
-    if (migratedTemplate) storeSet(KEYS.settings, state.settings);
+    if (migratedSettings) storeSet(KEYS.settings, state.settings);
     lang = state.settings.lang;
 
     const artists = storeGet(KEYS.artists, {});
@@ -4409,6 +4415,43 @@ a:hover {
   color: var(--text-3);
   font-size: 10.5px;
   white-space: nowrap;
+}
+
+.post-group + .post-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.post-group-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px 2px;
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+}
+
+.post-group-head .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.post-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-3);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .post-links {
@@ -6618,7 +6661,7 @@ a:hover {
     toastDone: '已下载：{name}',
     toastFailed: '下载失败：{name}（{reason}）',
     postMetaDate: '发布日期',
-    postMetaSelected: '已选文件',
+    postMetaSelected: '已选',
     postMetaFiles: '文件列表',
     postMetaNone: '—',
     creatorPostCount: '共 {n} 个帖子',
@@ -6639,7 +6682,7 @@ a:hover {
     toastDone: 'Downloaded: {name}',
     toastFailed: 'Download failed: {name} ({reason})',
     postMetaDate: 'Published',
-    postMetaSelected: 'Selected files',
+    postMetaSelected: 'Selected',
     postMetaFiles: 'Files',
     postMetaNone: '—',
     creatorPostCount: '{n} posts',
@@ -6861,7 +6904,7 @@ a:hover {
   }
 
   function postSelection(post) {
-    const content = creatorPostContent(post);
+    const content = creatorFilteredContent(post);
     const files = content.files;
     const links = content.links;
     const total = files.length + links.length;
@@ -6883,6 +6926,10 @@ a:hover {
   }
 
   function creatorPostContent(post) {
+    return { files: (post.files || []).slice(), links: (post.links || []).slice() };
+  }
+
+  function creatorFilteredContent(post) {
     const filter = state.creatorFilter || 'all';
     const files = (post.files || []).filter((f) => filter === 'all' || (filter !== 'link' && f.kind === filter));
     const links = (filter === 'all' || filter === 'link') ? (post.links || []) : [];
@@ -7757,23 +7804,63 @@ a:hover {
     '</div>';
   }
 
+  const CREATOR_GROUP_ORDER = ['image', 'video', 'archive', 'link', 'other'];
+
+  function creatorGroupLabel(kind) {
+    if (kind === 'image') return t('filterImage');
+    if (kind === 'video') return t('filterVideo');
+    if (kind === 'archive') return t('filterArchive');
+    if (kind === 'link') return t('filterLink');
+    return t('filterOther');
+  }
+
+  function creatorGroupIcon(kind) {
+    if (kind === 'image') return 'image';
+    if (kind === 'video') return 'film';
+    if (kind === 'archive') return 'archive';
+    if (kind === 'link') return 'link';
+    return 'file';
+  }
+
+  function creatorGroupedContent(post) {
+    const files = post.files || [];
+    const links = post.links || [];
+    const groups = {
+      image: files.filter((f) => f.kind === 'image'),
+      video: files.filter((f) => f.kind === 'video'),
+      archive: files.filter((f) => f.kind === 'archive'),
+      link: links,
+      other: files.filter((f) => f.kind !== 'image' && f.kind !== 'video' && f.kind !== 'archive'),
+    };
+    const order = CREATOR_GROUP_ORDER.slice();
+    const filter = state.creatorFilter;
+    if (filter !== 'all' && order.indexOf(filter) > 0) {
+      order.splice(order.indexOf(filter), 1);
+      order.unshift(filter);
+    }
+    return order.filter((k) => groups[k].length > 0).map((k) => ({ kind: k, items: groups[k] }));
+  }
+
+  function creatorGroupedHtml(post, pi) {
+    const groups = creatorGroupedContent(post);
+    let fileIdx = 0;
+    let linkIdx = 0;
+    return groups.map((g) => {
+      const rows = g.kind === 'link'
+        ? g.items.map((l) => creatorLinkRowHtml(l, post, linkIdx++, pi)).join('')
+        : g.items.map((f) => fileRowLabelHtml(f, post, fileIdx++, pi)).join('');
+      return '<div class="post-group" data-kind="' + esc(g.kind) + '">' +
+        '<div class="post-group-head">' + icon(creatorGroupIcon(g.kind)) + '<span>' + esc(creatorGroupLabel(g.kind)) + '</span><span class="post-group-count">' + g.items.length + '</span></div>' +
+        rows +
+      '</div>';
+    }).join('');
+  }
+
   function postFilesInnerHtml(post, pi) {
     if (!post.filesLoaded) return '<div class="post-files-empty">' + esc(t('creatorFilesLoading')) + '</div>';
     const content = creatorPostContent(post);
-    const files = content.files;
-    const links = content.links;
-    if (!files.length && !links.length) {
-      if (state.creatorFilter === 'link') return '<div class="post-files-empty">' + esc(t('workPostNoLinks')) + '</div>';
-      return '<div class="post-files-empty">' + esc(t('workPostNoFiles')) + '</div>';
-    }
-    let html = files.map((f, fi) => fileRowLabelHtml(f, post, fi, pi)).join('');
-    if (links.length) {
-      html += '<div class="post-links">' +
-        (files.length ? '<div class="post-links-head">' + icon('link') + '<span>' + esc(t('workPostLinks', { n: links.length })) + '</span></div>' : '') +
-        links.map((l, li) => creatorLinkRowHtml(l, post, li, pi)).join('') +
-      '</div>';
-    }
-    return html;
+    if (!content.files.length && !content.links.length) return '<div class="post-files-empty">' + esc(t('workPostNoFiles')) + '</div>';
+    return creatorGroupedHtml(post, pi);
   }
 
   function postRowHtml(post, pi) {
@@ -7848,15 +7935,9 @@ a:hover {
     if (!post.filesLoaded) {
       filesHtml = '<div class="post-files-empty">' + esc(t('creatorFilesLoading')) + '</div>';
     } else if (!content.files.length && !content.links.length) {
-      filesHtml = '<div class="post-files-empty">' + esc(state.creatorFilter === 'link' ? t('workPostNoLinks') : t('workPostNoFiles')) + '</div>';
+      filesHtml = '<div class="post-files-empty">' + esc(t('workPostNoFiles')) + '</div>';
     } else {
-      filesHtml = content.files.map((f, fi) => fileRowLabelHtml(f, post, fi, 'split')).join('');
-      if (content.links.length) {
-        filesHtml += '<div class="post-links">' +
-          (content.files.length ? '<div class="post-links-head">' + icon('link') + '<span>' + esc(t('workPostLinks', { n: content.links.length })) + '</span></div>' : '') +
-          content.links.map((l, li) => creatorLinkRowHtml(l, post, li, 'split')).join('') +
-        '</div>';
-      }
+      filesHtml = creatorGroupedHtml(post, 'split');
     }
     const preview = thumb
       ? '<img src="' + safeUrl(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
@@ -7881,7 +7962,8 @@ a:hover {
 
   function creatorSplitHtml(posts) {
     if (!posts.length) return '';
-    let current = posts.find((p) => 'post:' + p.id === state.splitKey);
+    const allPosts = (state.creator && state.creator.posts) || posts;
+    let current = state.splitKey ? allPosts.find((p) => 'post:' + p.id === state.splitKey) : null;
     if (!current) { current = posts[0]; state.splitKey = 'post:' + current.id; }
     const list = posts.map((p, pi) => {
       const files = p.files || [];
@@ -8868,7 +8950,7 @@ a:hover {
     if (!c || c.status !== 'ready') return;
     creatorVisiblePosts(c).forEach((p) => {
       if (!p.filesLoaded) return;
-      const content = creatorPostContent(p);
+      const content = creatorFilteredContent(p);
       content.files.forEach((f) => { f.selected = checked; });
       content.links.forEach((l) => { l.selected = checked; });
     });
@@ -8880,7 +8962,7 @@ a:hover {
     if (!c || c.status !== 'ready') return;
     creatorVisiblePosts(c).forEach((p) => {
       if (!p.filesLoaded) return;
-      const content = creatorPostContent(p);
+      const content = creatorFilteredContent(p);
       content.files.forEach((f) => { f.selected = !f.selected; });
       content.links.forEach((l) => { l.selected = !l.selected; });
     });
@@ -9071,7 +9153,7 @@ a:hover {
       await ensurePostFiles(post);
       if (state.creator !== c) return;
     }
-    const content = creatorPostContent(post);
+    const content = creatorFilteredContent(post);
     content.files.forEach((f) => { f.selected = checked; });
     content.links.forEach((l) => { l.selected = checked; });
     renderBackground();
@@ -9086,7 +9168,7 @@ a:hover {
       await ensurePostFiles(post);
       if (state.creator !== c) return;
     }
-    const content = creatorPostContent(post);
+    const content = creatorFilteredContent(post);
     const files = content.files;
     const links = content.links;
     const allSel = (files.length + links.length) > 0 && files.every((f) => f.selected) && links.every((l) => l.selected);
@@ -9433,7 +9515,6 @@ a:hover {
       }
       case 'creator-filter':
         state.creatorFilter = actionEl.getAttribute('data-filter') || 'all';
-        state.splitKey = '';
         renderView();
         break;
       case 'creator-clear-query':
