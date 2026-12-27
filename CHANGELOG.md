@@ -2,6 +2,14 @@
 
 All notable changes will be documented here.
 
+## [0.3.10] - 2026-12-27
+
+- 修复「加载全部」只从当前 offset 往后加载的问题：`loadAllCreatorPosts` 改为从 `?o=0` 开始按站点顺序（offset 升序）加载全部页并合并（含第 1 页、当前页与之后所有页），完成后 `creator.offset = 0`、范围文字显示「第 1–N 帖 · 共 N 帖（站点第 1 页）」，URL 保持用户当前站点页不变；取消保留已加载帖子，出错保留重试。
+- 简化分页 UI：范围栏只保留范围文字与「加载全部」进度 / 取消 / 错误；移除范围栏的「上一页 / 下一页 / 回到第 1 页 / 加载更多（下一 50 帖）」按钮与空状态「回到第 1 页」按钮（空状态改为「加载全部」）；列表底部只保留「加载更多」与「加载全部」两个按钮（加载中底部同时显示进度与取消）。
+- 「加载全部」按钮显示条件改为 `c.hasMore || (c.offset || 0) > 0`（最后一页 `offset > 0` 时也能加载前面的页）；进度文案改为「已加载 X / 共 N 帖」。
+- 加载全部循环节流渲染（约 450ms 或每 3 页 `render()` 一次，结束再渲染一次），缩略图保持 `loading="lazy"`，创作者帖子仅保存在内存。
+- 更新 `docs/TESTING.md`（分页同步、底部加载更多 / 加载全部、取消 / 重试检查项与已知限制）。
+
 ## [0.3.9] - 2026-12-27
 
 - 支持 `preview_only` / `deferred` 临时链接文件：`normalizePost` 与 `normalizeCreatorPost` 改用 `buildFileEntry`，接受只有 `temp_url`（无 `server`）的文件（`url = temp_url`、`altUrl = ''`，保留 `path` / `server` / `tempUrl` / `tempExpires` / `previewOnly` / `deferred`）；`raw.file` 为 `{}` 时跳过；有 `path` 的图片用 `buildThumbUrl(path)` 生成缩略图，无 `path` 的 deferred 文件留空用图标占位；封面取第一个有缩略图的图片。
