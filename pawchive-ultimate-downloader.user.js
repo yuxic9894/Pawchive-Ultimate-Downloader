@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.7
+// @version      0.3.8
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.7';
+  const VERSION = '0.3.8';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -177,6 +177,20 @@
       workLoadMore: '加载更多',
       workLoadingMore: '正在加载…',
       workNoMore: '已加载全部帖子',
+      workRangeInfo: '第 {start}–{end} 帖 · 共 {total} 帖（站点第 {page} 页）',
+      workRangeInfoNoTotal: '第 {start}–{end} 帖（站点第 {page} 页）',
+      workPagePrev: '上一页',
+      workPageNext: '下一页',
+      workPageFirst: '回到第 1 页',
+      workLoadMoreNext: '加载更多（下一 {n} 帖）',
+      workLoadAllRemaining: '加载全部剩余（{n} 帖）',
+      workLoadAllRemainingAtLeast: '加载全部剩余（至少 {n} 帖）',
+      workLoadAllCancel: '取消',
+      workLoadingAllProgress: '正在加载 {loaded} / {total}…',
+      workLoadingAllProgressNoTotal: '正在加载 {loaded} 帖…',
+      workLoadAllError: '加载全部中断：{msg}，可重试。',
+      workLoadAllCancelled: '已取消加载全部（本次新增 {n} 帖）',
+      workLoadAllDone: '已加载全部剩余帖子（新增 {n} 帖）',
       workDownloadPost: '下载本帖',
       workDownloadAllPosts: '下载全部帖子',
       workExpandPost: '展开文件',
@@ -186,7 +200,7 @@
       workPostTextOnly: '纯文字帖子',
       confirmDownloadAllTitle: '下载全部已加载帖子？',
       confirmDownloadAllBody: '将把已加载的 {posts} 个帖子中的 {files} 个文件加入下载队列。',
-      confirmDownloadAllMore: '还有更多帖子未加载，本次只包含已加载的部分。',
+      confirmDownloadAllMore: '已加载 {loaded} 帖 / 共 {total} 帖，可先加载全部。',
       confirmDownloadAllOk: '全部加入队列',
       creatorEmpty: '没有读取到帖子',
       creatorEmptyDesc: '该创作者可能没有公开帖子，或接口暂时不可用。',
@@ -528,6 +542,20 @@
       workLoadMore: 'Load more',
       workLoadingMore: 'Loading…',
       workNoMore: 'All posts loaded',
+      workRangeInfo: 'Posts {start}–{end} of {total} (site page {page})',
+      workRangeInfoNoTotal: 'Posts {start}–{end} (site page {page})',
+      workPagePrev: 'Prev',
+      workPageNext: 'Next',
+      workPageFirst: 'First page',
+      workLoadMoreNext: 'Load more (next {n})',
+      workLoadAllRemaining: 'Load all remaining ({n})',
+      workLoadAllRemainingAtLeast: 'Load all remaining (at least {n})',
+      workLoadAllCancel: 'Cancel',
+      workLoadingAllProgress: 'Loading {loaded} / {total}…',
+      workLoadingAllProgressNoTotal: 'Loading {loaded} posts…',
+      workLoadAllError: 'Load all stopped: {msg}. You can retry.',
+      workLoadAllCancelled: 'Load all cancelled ({n} new posts)',
+      workLoadAllDone: 'Loaded all remaining posts ({n} new)',
       workDownloadPost: 'Download post',
       workDownloadAllPosts: 'Download all posts',
       workExpandPost: 'Show files',
@@ -537,7 +565,7 @@
       workPostTextOnly: 'Text only',
       confirmDownloadAllTitle: 'Download all loaded posts?',
       confirmDownloadAllBody: 'This adds {files} files from {posts} loaded posts to the download queue.',
-      confirmDownloadAllMore: 'More posts are not loaded yet; only loaded posts are included.',
+      confirmDownloadAllMore: '{loaded} of {total} posts loaded; load all first to include the rest.',
       confirmDownloadAllOk: 'Add all to queue',
       creatorEmpty: 'No posts found',
       creatorEmptyDesc: 'This creator may have no public posts, or the API is unavailable.',
@@ -1181,19 +1209,28 @@
     return String(service || '') + ':' + String(userId || '') + ':' + String(postId || '');
   }
 
+  function routeOffset() {
+    try {
+      const n = parseInt(new URLSearchParams(location.search).get('o') || '0', 10);
+      return isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   function parseRoute(pathname) {
     const p = String(pathname || location.pathname).replace(/\/+$/, '') || '/';
     let m = /^\/([A-Za-z0-9_-]+)\/user\/([A-Za-z0-9_-]+)\/post\/([A-Za-z0-9_-]+)$/.exec(p);
     if (m) {
       const service = m[1].toLowerCase();
-      return { type: 'post', service: service, userId: m[2], postId: m[3], key: postKey(service, m[2], m[3]) };
+      return { type: 'post', service: service, userId: m[2], postId: m[3], key: postKey(service, m[2], m[3]), offset: 0 };
     }
     m = /^\/([A-Za-z0-9_-]+)\/user\/([A-Za-z0-9_-]+)$/.exec(p);
     if (m) {
       const service = m[1].toLowerCase();
-      return { type: 'creator', service: service, userId: m[2], key: creatorKey(service, m[2]) };
+      return { type: 'creator', service: service, userId: m[2], key: creatorKey(service, m[2]), offset: routeOffset() };
     }
-    return { type: 'other', key: 'other:' + p };
+    return { type: 'other', key: 'other:' + p, offset: 0 };
   }
 
   function postPageUrl(service, userId, postId) {
@@ -1661,10 +1698,18 @@
     if (keys.length > MAX_CACHE) delete state.postCache[keys[0]];
   }
 
-  function cacheCreator(creator, scrollTop) {
+  function creatorCacheKey(service, userId, offset) {
+    return creatorKey(service, userId) + '@' + (offset || 0);
+  }
+
+  function cacheCreator(creator, scrollTop, splitKey) {
     if (!creator || creator.status !== 'ready') return;
-    const k = creatorKey(creator.service, creator.userId);
-    state.creatorCache[k] = { creator: creator, scrollTop: typeof scrollTop === 'number' ? scrollTop : 0 };
+    const k = creatorCacheKey(creator.service, creator.userId, creator.offset || 0);
+    state.creatorCache[k] = {
+      creator: creator,
+      scrollTop: typeof scrollTop === 'number' ? scrollTop : 0,
+      splitKey: typeof splitKey === 'string' ? splitKey : (state.splitKey || ''),
+    };
     const keys = Object.keys(state.creatorCache);
     if (keys.length > MAX_CACHE) delete state.creatorCache[keys[0]];
   }
@@ -1735,8 +1780,20 @@
     render();
   }
 
+  function creatorTotal(c) {
+    if (!c) return 0;
+    if (c.total) return c.total;
+    const loaded = (c.offset || 0) + (c.fetched || 0);
+    return loaded + (c.hasMore ? CREATOR_PAGE_SIZE : 0);
+  }
+
+  function creatorRangeLoaded(c) {
+    return (c.offset || 0) + (c.fetched || 0);
+  }
+
   async function loadCreator(service, userId, opts) {
     opts = opts || {};
+    const offset = Math.max(0, parseInt(opts.offset || 0, 10) || 0);
     const token = ++state.loadSeq;
     const ck = creatorKey(service, userId);
     const allowDom = opts.allowDom !== undefined ? !!opts.allowDom : domMatchesRoute(ck);
@@ -1747,7 +1804,8 @@
       name: meta.name || cachedArtist.name || artistNameFor(service, userId) || '',
       avatar: meta.avatar || cachedArtist.avatar || '',
       total: meta.total,
-      offset: 0, hasMore: false, posts: [], loadingMore: false,
+      offset: offset, fetched: 0, hasMore: false, posts: [], loadingMore: false,
+      loadingAll: false, loadAllCancel: false, loadAllError: '',
     };
     state.creatorFilter = 'all';
     state.creatorQuery = '';
@@ -1756,7 +1814,7 @@
     let list = null;
     let apiErr = null;
     try {
-      list = await apiGet('/api/v1/' + service + '/user/' + userId + '?o=0');
+      list = await apiGet('/api/v1/' + service + '/user/' + userId + '?o=' + offset);
     } catch (e) {
       apiErr = e;
     }
@@ -1770,14 +1828,15 @@
     }
     if (Array.isArray(list)) {
       c.posts = list.map((p) => normalizeCreatorPost(p, { service: service, userId: userId }));
-      c.offset = c.posts.length;
-      c.hasMore = c.posts.length >= CREATOR_PAGE_SIZE;
+      c.fetched = list.length;
+      c.hasMore = list.length >= CREATOR_PAGE_SIZE;
+      if (c.total && offset + c.fetched >= c.total) c.hasMore = false;
       c.status = 'ready';
     } else {
       const domPosts = allowDom ? parseCreatorDom(service, userId) : [];
       if (domPosts.length) {
         c.posts = domPosts;
-        c.offset = domPosts.length;
+        c.fetched = domPosts.length;
         c.hasMore = false;
         c.status = 'ready';
         log('warn', 'creator-loaded', '接口失败，使用页面数据：' + c.name, { posts: c.posts.length, error: apiErr ? apiErr.message : '' });
@@ -1792,73 +1851,98 @@
     if (c.status === 'ready') {
       const av = rememberArtist(service, userId, c.name, c.avatar || '');
       c.avatar = av.avatar || c.avatar || defaultAvatarUrl(service, userId);
+      if (opts.splitKey && c.posts.some((p) => 'post:' + p.id === opts.splitKey)) state.splitKey = opts.splitKey;
       cacheCreator(c, 0);
-      log('info', 'creator-loaded', '创作者：' + c.name, { posts: c.posts.length, hasMore: c.hasMore, total: c.total, domUsed: allowDom });
+      log('info', 'creator-loaded', '创作者：' + c.name, { posts: c.posts.length, offset: offset, hasMore: c.hasMore, total: c.total, domUsed: allowDom });
     }
     render();
   }
 
+  function mergeCreatorPosts(c, arr) {
+    const seen = {};
+    c.posts.forEach((p) => { seen[p.id] = 1; });
+    let added = 0;
+    arr.forEach((raw) => {
+      const p = normalizeCreatorPost(raw, { service: c.service, userId: c.userId });
+      if (!p.id || seen[p.id]) return;
+      seen[p.id] = 1;
+      c.posts.push(p);
+      added += 1;
+    });
+    return added;
+  }
+
   async function loadMoreCreator() {
     const c = state.creator;
-    if (!c || c.status !== 'ready' || c.loadingMore || !c.hasMore) return;
+    if (!c || c.status !== 'ready' || c.loadingMore || c.loadingAll || !c.hasMore) return;
     c.loadingMore = true;
+    c.loadAllError = '';
     render();
     try {
-      const list = await apiGet('/api/v1/' + c.service + '/user/' + c.userId + '?o=' + c.offset);
+      const offset = creatorRangeLoaded(c);
+      const list = await apiGet('/api/v1/' + c.service + '/user/' + c.userId + '?o=' + offset);
       if (state.creator !== c) return;
       const arr = Array.isArray(list) ? list : [];
-      const seen = {};
-      c.posts.forEach((p) => { seen[p.id] = 1; });
-      let added = 0;
-      arr.forEach((raw) => {
-        const p = normalizeCreatorPost(raw, { service: c.service, userId: c.userId });
-        if (!p.id || seen[p.id]) return;
-        seen[p.id] = 1;
-        c.posts.push(p);
-        added += 1;
-      });
-      c.offset += arr.length;
+      const added = mergeCreatorPosts(c, arr);
+      c.fetched = (c.fetched || 0) + arr.length;
       c.hasMore = arr.length >= CREATOR_PAGE_SIZE && added > 0;
+      if (c.total && creatorRangeLoaded(c) >= c.total) c.hasMore = false;
       c.loadingMore = false;
       cacheCreator(c, 0);
-      log('info', 'creator-more', '加载更多帖子：+' + added, { offset: c.offset, total: c.posts.length, hasMore: c.hasMore });
+      log('info', 'creator-more', '加载更多帖子：+' + added, { offset: creatorRangeLoaded(c), total: c.posts.length, hasMore: c.hasMore });
       render();
     } catch (e) {
       if (state.creator !== c) return;
       c.loadingMore = false;
       const msg = (e && e.message) || t('errUnknown');
-      log('error', 'creator-more', '加载更多失败：' + msg, { offset: c.offset });
+      log('error', 'creator-more', '加载更多失败：' + msg, { offset: creatorRangeLoaded(c) });
       toast(t('workLoadError') + '：' + msg, 'error');
       render();
     }
   }
 
-  async function ensurePostFiles(post) {
-    if (post.filesLoaded) return post.files;
-    if (post._loadingFiles) return post._loadingFiles;
+  async function loadAllCreatorPosts() {
     const c = state.creator;
-    if (!c) return [];
-    post._loadingFiles = (async () => {
-      try {
-        const raw = await apiGet('/api/v1/' + c.service + '/user/' + c.userId + '/post/' + post.id);
-        const norm = normalizeCreatorPost(raw, { service: c.service, userId: c.userId });
-        post.files = norm.files;
-        post.links = norm.links;
-        post.filesLoaded = true;
-        post.fileCountHint = norm.files.length;
-        if (!post.title || post.title === t('untitled')) post.title = norm.title;
-        if (!post.published) post.published = norm.published;
-        log('info', 'post-files', '补全帖子文件：' + post.id, { files: post.files.length, links: post.links.length });
-      } catch (e) {
-        const msg = (e && e.message) || t('errUnknown');
-        log('error', 'post-files', '补全帖子文件失败：' + post.id, { error: msg });
-        toast(t('workLoadError') + '：' + msg, 'error');
-      } finally {
-        post._loadingFiles = null;
+    if (!c || c.status !== 'ready' || c.loadingAll || c.loadingMore || !c.hasMore) return;
+    c.loadingAll = true;
+    c.loadAllCancel = false;
+    c.loadAllError = '';
+    render();
+    let addedTotal = 0;
+    try {
+      while (state.creator === c && !c.loadAllCancel && c.hasMore) {
+        const offset = creatorRangeLoaded(c);
+        if (c.total && offset >= c.total) { c.hasMore = false; break; }
+        const list = await apiGet('/api/v1/' + c.service + '/user/' + c.userId + '?o=' + offset);
+        if (state.creator !== c) return;
+        if (c.loadAllCancel) break;
+        const arr = Array.isArray(list) ? list : [];
+        const added = mergeCreatorPosts(c, arr);
+        addedTotal += added;
+        c.fetched = (c.fetched || 0) + arr.length;
+        c.hasMore = arr.length >= CREATOR_PAGE_SIZE && added > 0;
+        if (c.total && creatorRangeLoaded(c) >= c.total) c.hasMore = false;
+        log('info', 'creator-load-all', '批量加载帖子：+' + added, { offset: creatorRangeLoaded(c), total: c.posts.length, hasMore: c.hasMore });
+        render();
+        if (c.hasMore && state.creator === c && !c.loadAllCancel) await sleep(200);
       }
-      return post.files;
-    })();
-    return post._loadingFiles;
+    } catch (e) {
+      if (state.creator !== c) return;
+      const msg = (e && e.message) || t('errUnknown');
+      c.loadAllError = msg;
+      log('error', 'creator-load-all', '批量加载失败：' + msg, { offset: creatorRangeLoaded(c) });
+      toast(t('workLoadError') + '：' + msg, 'error');
+    }
+    if (state.creator !== c) return;
+    const cancelled = !!c.loadAllCancel;
+    c.loadingAll = false;
+    c.loadAllCancel = false;
+    if (!c.loadAllError) {
+      cacheCreator(c, 0);
+      if (cancelled) toast(t('workLoadAllCancelled', { n: addedTotal }), 'info');
+      else if (addedTotal > 0) toast(t('workLoadAllDone', { n: addedTotal }), 'success');
+    }
+    render();
   }
 
   // ---------------------------------------------------------------------------
@@ -4209,6 +4293,44 @@ a:hover {
   margin-top: 6px;
   color: var(--text-2);
   font-size: 11.5px;
+}
+
+.creator-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+}
+
+.creator-range-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.creator-range-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.creator-range-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+
+.creator-range-progress--error {
+  color: var(--danger);
 }
 
 .post-list {
@@ -7991,6 +8113,48 @@ a:hover {
     return '<div class="split-view"><div class="split-list">' + list + '</div>' + creatorSplitDetailHtml(current) + '</div>';
   }
 
+  function creatorRangeHtml(c) {
+    if (!c || c.status !== 'ready' || !c.posts.length) return '';
+    const offset = c.offset || 0;
+    const loaded = creatorRangeLoaded(c);
+    const totalKnown = !!c.total;
+    const total = creatorTotal(c);
+    const end = totalKnown ? Math.min(loaded, total) : loaded;
+    const page = Math.floor(offset / CREATOR_PAGE_SIZE) + 1;
+    const info = totalKnown
+      ? t('workRangeInfo', { start: offset + 1, end: end, total: total, page: page })
+      : t('workRangeInfoNoTotal', { start: offset + 1, end: end, page: page });
+    const busy = !!c.loadingMore || !!c.loadingAll;
+    const canPrev = offset > 0;
+    const canNext = totalKnown ? (offset + CREATOR_PAGE_SIZE < total) : !!c.hasMore;
+    const remaining = Math.max(0, total - loaded);
+    const actions = [];
+    actions.push('<button class="btn btn--secondary btn--sm" type="button" data-action="creator-page-prev" data-focus-key="creator-page-prev"' + (canPrev && !busy ? '' : ' disabled') + '>' + icon('chevron-left') + esc(t('workPagePrev')) + '</button>');
+    actions.push('<button class="btn btn--secondary btn--sm" type="button" data-action="creator-page-next" data-focus-key="creator-page-next"' + (canNext && !busy ? '' : ' disabled') + '>' + esc(t('workPageNext')) + icon('chevron-right') + '</button>');
+    if (offset > 0) {
+      actions.push('<button class="btn btn--ghost btn--sm" type="button" data-action="creator-page-first" data-focus-key="creator-page-first"' + (busy ? ' disabled' : '') + '>' + esc(t('workPageFirst')) + '</button>');
+    }
+    if (c.hasMore) {
+      actions.push('<button class="btn btn--secondary btn--sm' + (c.loadingMore ? ' is-busy' : '') + '" type="button" data-action="creator-load-more" data-focus-key="creator-load-more"' + (busy ? ' disabled' : '') + '>' + (c.loadingMore ? '<span class="spinner"></span>' + esc(t('workLoadingMore')) : icon('chevron-down') + esc(t('workLoadMoreNext', { n: CREATOR_PAGE_SIZE }))) + '</button>');
+      const allLabel = totalKnown ? t('workLoadAllRemaining', { n: remaining }) : t('workLoadAllRemainingAtLeast', { n: remaining });
+      actions.push('<button class="btn btn--secondary btn--sm' + (c.loadingAll ? ' is-busy' : '') + '" type="button" data-action="creator-load-all" data-focus-key="creator-load-all"' + (busy ? ' disabled' : '') + '>' + icon('download') + esc(allLabel) + '</button>');
+    }
+    if (c.loadingAll) {
+      actions.push('<button class="btn btn--ghost btn--sm" type="button" data-action="creator-load-cancel" data-focus-key="creator-load-cancel">' + icon('x') + esc(t('workLoadAllCancel')) + '</button>');
+    }
+    let progress = '';
+    if (c.loadingAll) {
+      progress = '<div class="creator-range-progress"><span class="spinner"></span><span>' + esc(totalKnown ? t('workLoadingAllProgress', { loaded: loaded, total: total }) : t('workLoadingAllProgressNoTotal', { loaded: loaded })) + '</span></div>';
+    } else if (c.loadAllError) {
+      progress = '<div class="creator-range-progress creator-range-progress--error">' + icon('alert') + '<span>' + esc(t('workLoadAllError', { msg: c.loadAllError })) + '</span></div>';
+    }
+    return '<div class="card creator-range">' +
+      '<div class="creator-range-info">' + icon('layers') + '<span>' + esc(info) + '</span></div>' +
+      '<div class="creator-range-actions">' + actions.join('') + '</div>' +
+      progress +
+    '</div>';
+  }
+
   function viewCreator() {
     const c = state.creator;
     if (c.status === 'loading') {
@@ -8051,7 +8215,9 @@ a:hover {
     let body = '';
     const hasCreatorQuery = !!String(state.creatorQuery || '').trim();
     if (!c.posts.length) {
-      body = '<div class="card empty-state"><div class="empty-icon">' + icon('inbox') + '</div><h3>' + esc(t('creatorEmpty')) + '</h3><p>' + esc(t('creatorEmptyDesc')) + '</p></div>';
+      body = '<div class="card empty-state"><div class="empty-icon">' + icon('inbox') + '</div><h3>' + esc(t('creatorEmpty')) + '</h3><p>' + esc(t('creatorEmptyDesc')) + '</p>' +
+        (c.offset > 0 ? '<div class="empty-actions"><button class="btn btn--secondary btn--md" type="button" data-action="creator-page-first">' + icon('chevron-left') + esc(t('workPageFirst')) + '</button></div>' : '') +
+        '</div>';
     } else if (!visiblePosts.length) {
       body = '<div class="card empty-state"><div class="empty-icon">' + icon(hasCreatorQuery ? 'search' : 'inbox') + '</div><h3>' + esc(hasCreatorQuery ? t('workSearchEmptyTitle') : t('filterEmpty')) + '</h3><p>' + esc(hasCreatorQuery ? t('workSearchEmptyDesc') : t('filterEmptyDesc')) + '</p><div class="empty-actions">' +
         (hasCreatorQuery ? '<button class="btn btn--secondary btn--md" type="button" data-action="creator-clear-query">' + icon('x') + esc(t('workSearchClear')) + '</button>' : '') +
@@ -8064,11 +8230,11 @@ a:hover {
     }
     if (c.posts.length && visiblePosts.length) {
       body += '<div class="load-more-row">' + (c.hasMore
-        ? '<button class="btn btn--secondary btn--md' + (c.loadingMore ? ' is-busy' : '') + '" type="button" data-action="work-load-more" data-focus-key="work-load-more">' + (c.loadingMore ? '<span class="spinner"></span>' + esc(t('workLoadingMore')) : icon('chevron-down') + esc(t('workLoadMore'))) + '</button>'
-        : '<span>' + esc(t('workNoMore')) + '</span>') + '</div>';
+        ? '<button class="btn btn--secondary btn--md' + (c.loadingMore ? ' is-busy' : '') + '" type="button" data-action="work-load-more" data-focus-key="work-load-more"' + (c.loadingAll ? ' disabled' : '') + '>' + (c.loadingMore ? '<span class="spinner"></span>' + esc(t('workLoadingMore')) : icon('chevron-down') + esc(t('workLoadMore'))) + '</button>'
+        : (c.loadingAll ? '' : '<span>' + esc(t('workNoMore')) + '</span>')) + '</div>';
     }
     const splitActive = state.settings.viewMode === 'split' && visiblePosts.length > 0;
-    return '<div class="view' + (splitActive ? ' view--split' : '') + '">' + head + search + toolbar + body + '</div>';
+    return '<div class="view' + (splitActive ? ' view--split' : '') + '">' + head + creatorRangeHtml(c) + search + toolbar + body + '</div>';
   }
 
   // ---------------------------------------------------------------------------
@@ -8781,12 +8947,12 @@ a:hover {
       return;
     }
     if (state.creator) {
-      loadCreator(state.creator.service, state.creator.userId);
+      loadCreator(state.creator.service, state.creator.userId, { offset: state.creator.offset || 0, splitKey: state.splitKey || '' });
       return;
     }
     const route = state.route || parseRoute();
     if (route.type === 'post') loadPost(route.service, route.userId, route.postId, { artist: artistNameFor(route.service, route.userId) });
-    else if (route.type === 'creator') loadCreator(route.service, route.userId);
+    else if (route.type === 'creator') loadCreator(route.service, route.userId, { offset: route.offset || 0 });
     else render();
   }
 
@@ -8794,13 +8960,14 @@ a:hover {
   // Navigation stack (creator <-> post, panel views)
   // ---------------------------------------------------------------------------
 
-  function restoreCreatorFromCache(key) {
-    const hit = state.creatorCache[key];
+  function restoreCreatorFromCache(service, userId, offset, splitKey) {
+    const hit = state.creatorCache[creatorCacheKey(service, userId, offset || 0)];
     if (!hit || !hit.creator) return false;
     state.creator = hit.creator;
     state.post = null;
     state.view = 'work';
-    state.splitKey = '';
+    const want = splitKey !== undefined ? splitKey : (hit.splitKey || '');
+    state.splitKey = want && hit.creator.posts.some((p) => 'post:' + p.id === want) ? want : '';
     render();
     if (els) els.view.scrollTop = hit.scrollTop || 0;
     return true;
@@ -8809,8 +8976,8 @@ a:hover {
   function openPostFromCreator(post) {
     const c = state.creator;
     if (!c) return;
-    cacheCreator(c, els ? els.view.scrollTop : 0);
-    state.backStack.push({ type: 'creator', service: c.service, userId: c.userId, name: c.name });
+    cacheCreator(c, els ? els.view.scrollTop : 0, state.splitKey || '');
+    state.backStack.push({ type: 'creator', service: c.service, userId: c.userId, name: c.name, offset: c.offset || 0, splitKey: state.splitKey || '' });
     const path = '/' + c.service + '/user/' + c.userId + '/post/' + post.id;
     try {
       history.pushState({}, '', path);
@@ -8844,7 +9011,6 @@ a:hover {
       setView('work');
       return;
     }
-    const ck = creatorKey(service, userId);
     const path = '/' + service + '/user/' + userId;
     try {
       history.pushState({}, '', path);
@@ -8857,24 +9023,44 @@ a:hover {
     state.post = null;
     state.view = 'work';
     log('info', 'nav', '打开创作者：' + service + '/' + userId);
-    if (restoreCreatorFromCache(ck)) return;
-    loadCreator(service, userId);
+    if (restoreCreatorFromCache(service, userId, 0)) return;
+    loadCreator(service, userId, { offset: 0 });
+  }
+
+  function goCreatorRange(offset) {
+    const c = state.creator;
+    if (!c || c.status !== 'ready') return;
+    const next = Math.max(0, Math.floor((parseInt(offset, 10) || 0) / CREATOR_PAGE_SIZE) * CREATOR_PAGE_SIZE);
+    if (next === (c.offset || 0)) return;
+    cacheCreator(c, els ? els.view.scrollTop : 0);
+    const path = '/' + c.service + '/user/' + c.userId + (next > 0 ? '?o=' + next : '');
+    try {
+      history.pushState({}, '', path);
+    } catch (e) {
+      location.href = location.origin + path;
+      return;
+    }
+    lastHref = location.href;
+    state.route = parseRoute();
+    log('info', 'nav', '切换创作者分页：?o=' + next, { service: c.service, userId: c.userId, offset: next });
+    if (restoreCreatorFromCache(c.service, c.userId, next)) return;
+    loadCreator(c.service, c.userId, { offset: next });
   }
 
   function goBackFromPost() {
     const entry = state.backStack.pop();
     if (entry) {
       if (entry.type === 'creator') {
-        const ck = creatorKey(entry.service, entry.userId);
-        const path = '/' + entry.service + '/user/' + entry.userId;
+        const offset = entry.offset || 0;
+        const path = '/' + entry.service + '/user/' + entry.userId + (offset > 0 ? '?o=' + offset : '');
         try { history.pushState({}, '', path); } catch (e) { /* ignore */ }
         lastHref = location.href;
         state.route = parseRoute();
         state.post = null;
         state.view = 'work';
-        log('info', 'nav', '返回创作者：' + entry.name, { service: entry.service, userId: entry.userId });
-        if (restoreCreatorFromCache(ck)) return;
-        loadCreator(entry.service, entry.userId);
+        log('info', 'nav', '返回创作者：' + entry.name, { service: entry.service, userId: entry.userId, offset: offset, splitKey: entry.splitKey || '' });
+        if (restoreCreatorFromCache(entry.service, entry.userId, offset, entry.splitKey || '')) return;
+        loadCreator(entry.service, entry.userId, { offset: offset, splitKey: entry.splitKey || '' });
         return;
       }
       if (entry.type === 'view') {
@@ -8905,7 +9091,6 @@ a:hover {
     }
     const post = state.post;
     if (post) {
-      const ck = creatorKey(post.service, post.userId);
       const path = '/' + post.service + '/user/' + post.userId;
       try { history.pushState({}, '', path); } catch (e) { /* ignore */ }
       lastHref = location.href;
@@ -8913,8 +9098,8 @@ a:hover {
       state.post = null;
       state.view = 'work';
       log('info', 'nav', '返回创作者页面', { service: post.service, userId: post.userId });
-      if (restoreCreatorFromCache(ck)) return;
-      loadCreator(post.service, post.userId);
+      if (restoreCreatorFromCache(post.service, post.userId, 0)) return;
+      loadCreator(post.service, post.userId, { offset: 0 });
     }
   }
 
@@ -9221,7 +9406,7 @@ a:hover {
     const ok = await openConfirm({
       title: t('confirmDownloadAllTitle'),
       message: t('confirmDownloadAllBody', { posts: posts.length, files: totalFiles }),
-      note: c.hasMore ? t('confirmDownloadAllMore') : '',
+      note: c.hasMore ? t('confirmDownloadAllMore', { loaded: c.posts.length, total: creatorTotal(c) }) : '',
       confirmLabel: t('confirmDownloadAllOk'),
       danger: false,
     });
@@ -9370,10 +9555,10 @@ a:hover {
 
   function handleRouteChange(opts) {
     const route = parseRoute();
-    const changed = !state.route || state.route.key !== route.key;
+    const changed = !state.route || state.route.key !== route.key || (state.route.offset || 0) !== (route.offset || 0);
     state.route = route;
     if (!changed && !(opts && opts.force)) return;
-    log('info', 'route', '页面识别：' + route.type, { path: location.pathname, type: route.type, service: route.service || '', userId: route.userId || '', postId: route.postId || '' });
+    log('info', 'route', '页面识别：' + route.type, { path: location.pathname, search: location.search, type: route.type, service: route.service || '', userId: route.userId || '', postId: route.postId || '', offset: route.offset || 0 });
     if (state.creator && state.creator.status === 'ready') cacheCreator(state.creator, els ? els.view.scrollTop : 0);
     if (state.post && state.post.status === 'ready') cachePost(state.post);
     closeLightbox();
@@ -9393,11 +9578,11 @@ a:hover {
     } else if (route.type === 'creator') {
       if (state.view === 'work' || state.panelOpen) state.view = 'work';
       state.post = null;
-      const ck = creatorKey(route.service, route.userId);
-      if (!(opts && opts.force) && state.creatorCache[ck]) {
-        restoreCreatorFromCache(ck);
+      const offset = route.offset || 0;
+      if (!(opts && opts.force) && state.creatorCache[creatorCacheKey(route.service, route.userId, offset)]) {
+        restoreCreatorFromCache(route.service, route.userId, offset);
       } else {
-        loadCreator(route.service, route.userId);
+        loadCreator(route.service, route.userId, { offset: offset });
       }
     } else {
       state.post = null;
@@ -9498,6 +9683,33 @@ a:hover {
       case 'work-load-more':
         loadMoreCreator();
         break;
+      case 'creator-page-prev': {
+        const c = state.creator;
+        if (c) goCreatorRange((c.offset || 0) - CREATOR_PAGE_SIZE);
+        break;
+      }
+      case 'creator-page-next': {
+        const c = state.creator;
+        if (c) goCreatorRange((c.offset || 0) + CREATOR_PAGE_SIZE);
+        break;
+      }
+      case 'creator-page-first':
+        goCreatorRange(0);
+        break;
+      case 'creator-load-more':
+        loadMoreCreator();
+        break;
+      case 'creator-load-all':
+        loadAllCreatorPosts();
+        break;
+      case 'creator-load-cancel': {
+        const c = state.creator;
+        if (c && c.loadingAll) {
+          c.loadAllCancel = true;
+          render();
+        }
+        break;
+      }
       case 'work-open-post': {
         const svc = actionEl.getAttribute('data-service') || (state.creator && state.creator.service) || (state.post && state.post.service);
         const uid = actionEl.getAttribute('data-user') || (state.creator && state.creator.userId) || (state.post && state.post.userId);
@@ -10076,7 +10288,7 @@ a:hover {
       } catch (e) { /* ignore */ }
     }
     if (route.type === 'post') loadPost(route.service, route.userId, route.postId, { artist: artistNameFor(route.service, route.userId) });
-    else if (route.type === 'creator') loadCreator(route.service, route.userId);
+    else if (route.type === 'creator') loadCreator(route.service, route.userId, { offset: route.offset || 0 });
     setInterval(checkRoute, 500);
     window.addEventListener('popstate', checkRoute);
     try {
