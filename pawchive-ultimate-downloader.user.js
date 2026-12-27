@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.1
+// @version      0.3.2
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.1';
+  const VERSION = '0.3.2';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -362,10 +362,9 @@
       cartAddedPartial: '已加入下载清单：新增 {added} 项，{dup} 项已存在',
       cartNoSelection: '请先选择要加入下载清单的条目',
       cartRemoveSelected: '移除所选 ({n})',
-      cartRemoveFromWork: '移除所选 ({n})',
-      cartRemoveFromWorkTitle: '将所选条目从下载清单移除',
-      cartRemovedFromWork: '已从下载清单移除 {n} 项',
-      cartNotInList: '所选条目不在下载清单中',
+      workDeselect: '取消所选 ({n})',
+      workDeselectTitle: '取消当前作品中所有已选条目',
+      workDeselected: '已取消所选 {n} 项',
       cartUndo: '撤销',
       cartRestored: '已恢复 {n} 项',
       cartClear: '清空下载清单',
@@ -713,10 +712,9 @@
       cartAddedPartial: 'Added {added} new item(s); {dup} already in list',
       cartNoSelection: 'Select items to add to the Download List first',
       cartRemoveSelected: 'Remove selected ({n})',
-      cartRemoveFromWork: 'Remove selected ({n})',
-      cartRemoveFromWorkTitle: 'Remove selected items from the Download List',
-      cartRemovedFromWork: 'Removed {n} item(s) from Download List',
-      cartNotInList: 'Selected items are not in the Download List',
+      workDeselect: 'Deselect ({n})',
+      workDeselectTitle: 'Deselect all selected items in the current work',
+      workDeselected: 'Deselected {n} item(s)',
       cartUndo: 'Undo',
       cartRestored: 'Restored {n} item(s)',
       cartClear: 'Clear Download List',
@@ -877,6 +875,7 @@
   const activeTasks = new Map();
   let els = null;
   let lastRenderedView = '';
+  let lastSplitKey = '';
   let lastHref = location.href;
   let saveQueueTimer = 0;
   let saveHistoryTimer = 0;
@@ -5858,11 +5857,17 @@ a:hover {
 
 /* Split view */
 
+.main-scroll.is-split-view {
+  overflow-y: hidden;
+}
+
 .view--split {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 
 .view--split > .post-nav,
@@ -5874,7 +5879,7 @@ a:hover {
 
 .view--split > .split-view {
   flex: 1 1 auto;
-  min-height: 240px;
+  min-height: 0;
 }
 
 .split-view {
@@ -5901,6 +5906,7 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
   padding: 5px 7px;
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -5938,11 +5944,15 @@ a:hover {
 }
 
 .split-row-copy {
+  display: block;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .split-row-name {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   color: var(--text);
   font-size: 11.5px;
@@ -5962,12 +5972,19 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   margin-top: 1px;
   overflow: hidden;
   color: var(--text-3);
   font-size: 10px;
   line-height: 15px;
   white-space: nowrap;
+}
+
+.split-row-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .split-detail {
@@ -5994,7 +6011,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 180px;
+  aspect-ratio: 16 / 10;
   max-height: 340px;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
@@ -6007,7 +6024,7 @@ a:hover {
 .split-preview video {
   display: block;
   max-width: 100%;
-  max-height: 340px;
+  max-height: 100%;
   object-fit: contain;
 }
 
@@ -6024,6 +6041,8 @@ a:hover {
 
 .split-detail-title {
   display: -webkit-box;
+  max-width: 100%;
+  min-width: 0;
   margin: 10px 0 0;
   overflow: hidden;
   color: var(--text);
@@ -6176,6 +6195,8 @@ a:hover {
 .post-card-title {
   display: -webkit-box;
   min-height: 34px;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   color: var(--text);
@@ -6183,8 +6204,10 @@ a:hover {
   font-weight: 600;
   line-height: 17px;
   overflow-wrap: anywhere;
+  word-break: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .post-card-title a {
@@ -6409,9 +6432,14 @@ a:hover {
     display: none;
   }
 
+  .main-scroll.is-split-view {
+    overflow-y: auto;
+  }
+
   .view--split {
     display: block;
     height: auto;
+    overflow: visible;
   }
 
   .view--split > .split-view {
@@ -6751,17 +6779,6 @@ a:hover {
 
   function selectedFileCount() {
     return selectedWorkItems().filter((it) => it.type === 'file').length;
-  }
-
-  function selectedCartIds() {
-    const ids = [];
-    selectedWorkItems().forEach((it) => {
-      if (it.type === 'file') ids.push(cartItemKey({ type: 'file', url: it.file.url }));
-      else if (it.type === 'link') ids.push(cartItemKey({ type: 'link', url: it.link.url }));
-    });
-    const inCart = {};
-    state.cart.forEach((it) => { inCart[it.id] = 1; });
-    return ids.filter((id) => inCart[id]);
   }
 
   function postSelection(post) {
@@ -7280,6 +7297,11 @@ a:hover {
     if (!els) return;
     const sameView = lastRenderedView === state.view;
     const scrollTop = els.view.scrollTop;
+    const prevList = els.view.querySelector('.split-list');
+    const prevDetail = els.view.querySelector('.split-detail');
+    const listScroll = prevList ? prevList.scrollTop : 0;
+    const detailScroll = prevDetail ? prevDetail.scrollTop : 0;
+    const prevSplitKey = lastSplitKey;
     const active = els.shadow.activeElement;
     let focusKey = '';
     if (active && active.getAttribute) focusKey = active.getAttribute('data-focus-key') || '';
@@ -7291,8 +7313,18 @@ a:hover {
     else if (state.view === 'settings') html = viewSettings();
     els.view.innerHTML = html;
     lastRenderedView = state.view;
-    els.view.scrollTop = sameView ? scrollTop : 0;
+    const splitActive = !!els.view.querySelector('.view--split');
+    els.view.classList.toggle('is-split-view', splitActive);
+    els.view.scrollTop = splitActive ? 0 : (sameView ? scrollTop : 0);
+    if (splitActive && sameView) {
+      const list = els.view.querySelector('.split-list');
+      const detail = els.view.querySelector('.split-detail');
+      if (list) list.scrollTop = listScroll;
+      if (detail) detail.scrollTop = state.splitKey === prevSplitKey ? detailScroll : 0;
+    }
+    lastSplitKey = state.splitKey;
     afterRender(focusKey);
+    if (splitActive) els.view.scrollTop = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -7544,7 +7576,6 @@ a:hover {
     const selectedFiles = files.filter((f) => f.selected).length;
     const selectedLinks = (post.links || []).filter((l) => l.selected).length;
     const selectedDownloadable = selectedFiles + selectedLinks;
-    const selectedInCart = selectedCartIds().length;
     const contentText = stripHtml(post.content);
     const creatorName = post.artist || artistNameFor(post.service, post.userId) || serviceLabel(post.service);
     const avatarUrl = post.artistAvatar || avatarFor(post.service, post.userId);
@@ -7587,7 +7618,7 @@ a:hover {
       '<div class="toolbar-group">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="work-select-all" data-focus-key="work-select-all">' + icon('check') + esc(t('selectAll')) + '</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="work-invert" data-focus-key="work-invert">' + icon('refresh') + esc(t('invertSelection')) + '</button>' +
-        '<button class="btn btn--ghost btn--sm" type="button" data-action="work-remove-cart" data-focus-key="work-remove-cart" title="' + esc(t('cartRemoveFromWorkTitle')) + '"' + (selectedInCart ? '' : ' disabled') + '>' + icon('trash') + esc(t('cartRemoveFromWork', { n: selectedInCart })) + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="work-deselect" data-focus-key="work-deselect" title="' + esc(t('workDeselectTitle')) + '"' + (selected ? '' : ' disabled') + '>' + icon('x') + esc(t('workDeselect', { n: selected })) + '</button>' +
       '</div>' +
       '<div class="toolbar-right">' +
         '<span class="selection-text">' + esc(t('selectedCount', { n: selected })) + '</span>' +
@@ -7812,7 +7843,6 @@ a:hover {
     const selectedFiles = allFiles.filter((f) => f.selected).length;
     const selectedLinks = c.posts.reduce((n, p) => n + (p.links || []).filter((l) => l.selected).length, 0);
     const selectedDownloadable = selectedFiles + selectedLinks;
-    const selectedInCart = selectedCartIds().length;
     const avatar = c.avatar || avatarFor(c.service, c.userId);
     const head = '<div class="card">' +
       '<div class="creator-head">' +
@@ -7840,7 +7870,7 @@ a:hover {
       '<div class="toolbar-group">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="creator-select-all" data-focus-key="creator-select-all">' + icon('check') + esc(t('selectAll')) + '</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="creator-invert" data-focus-key="creator-invert">' + icon('refresh') + esc(t('invertSelection')) + '</button>' +
-        '<button class="btn btn--ghost btn--sm" type="button" data-action="work-remove-cart" data-focus-key="work-remove-cart" title="' + esc(t('cartRemoveFromWorkTitle')) + '"' + (selectedInCart ? '' : ' disabled') + '>' + icon('trash') + esc(t('cartRemoveFromWork', { n: selectedInCart })) + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="work-deselect" data-focus-key="work-deselect" title="' + esc(t('workDeselectTitle')) + '"' + (selected ? '' : ' disabled') + '>' + icon('x') + esc(t('workDeselect', { n: selected })) + '</button>' +
       '</div>' +
       '<div class="toolbar-right">' +
         '<span class="selection-text">' + esc(t('selectedCount', { n: selected })) + '</span>' +
@@ -8698,6 +8728,18 @@ a:hover {
   // Selection + enqueue actions
   // ---------------------------------------------------------------------------
 
+  function deselectWork() {
+    const items = selectedWorkItems();
+    if (!items.length) return;
+    items.forEach((it) => {
+      if (it.type === 'file') it.file.selected = false;
+      else if (it.type === 'link') it.link.selected = false;
+    });
+    log('info', 'select', '取消所选：' + items.length, { count: items.length });
+    renderBackground();
+    toast(t('workDeselected', { n: items.length }), 'info');
+  }
+
   function selectVisible(checked) {
     if (state.post && state.post.status === 'ready') {
       postVisibleItems(state.post, state.postFilter).forEach((it) => {
@@ -9225,13 +9267,9 @@ a:hover {
       case 'work-add-cart':
         addSelectedToCart();
         break;
-      case 'work-remove-cart': {
-        const ids = selectedCartIds();
-        const removed = removeCartItems(ids);
-        if (removed) toast(t('cartRemovedFromWork', { n: removed }), 'info');
-        else toast(t('cartNotInList'), 'info');
+      case 'work-deselect':
+        deselectWork();
         break;
-      }
       case 'work-toggle-content':
         state.contentExpanded = !state.contentExpanded;
         renderView();

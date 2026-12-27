@@ -2,6 +2,13 @@
 
 All notable changes will be documented here.
 
+## [0.3.2] - 2026-12-27
+
+- 分栏视图：`.view--split` 精确适配外层高度（`box-sizing: border-box` + 分栏时 `.main-scroll` 不滚动），只让 `.split-list` / `.split-detail` 内部滚动，选中帖子不再把头部卡片与搜索框顶出视野。
+- 分栏视图：`renderView` 保存/恢复 `.split-list` 与 `.split-detail` 的 `scrollTop`，选中帖子或勾选条目后左列不再跳回顶部；切换选中帖子时详情回到顶部。
+- 分栏视图长标题：`.split-row-name` 改为 `display: block` 并确保 `.split-row-copy` / `.split-row` `min-width: 0`，列表行省略号截断；`.split-detail-title`、`.post-card-title`、`.post-title`、`.work-title` 均不溢出盒子。
+- 当前作品工具栏「移除所选」改为「取消所选 (n)」（英文 Deselect (n)）：只取消当前作品中已选中的文件与链接，不再改动下载清单；无选中时禁用；下载清单自己的「移除所选」保留。
+
 ## [0.3.1] - 2026-12-27
 
 - 筛选感知选择：创作者视图筛选生效时，帖子复选框 / 全选 / 反选只作用于当前筛选类型，帖子选中状态按筛选后的条目计算。
