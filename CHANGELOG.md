@@ -2,6 +2,14 @@
 
 All notable changes will be documented here.
 
+## [0.3.4] - 2026-12-27
+
+- 自定义模板默认值改为 `[{artist}] {title} [{user_id}_{post_id}]`：`DEFAULT_SETTINGS.template`、设置页「自定义模板」输入框默认值、实时预览与「恢复默认」统一使用该模板；默认模式（保持原始文件名）行为不变。
+- 旧设置迁移：`DEFAULT_SETTINGS` 新增 `templateRev: 2`；`loadPersisted` 发现已保存设置缺少 `templateRev: 2` 时忽略旧模板、采用新默认 `[{artist}] {title} [{user_id}_{post_id}]` 并写回 `templateRev: 2`，之后的自定义模板保留。
+- 设置页自定义模板说明补充默认模板文案（中英文同步）；更新 `docs/TESTING.md` 与 `README.md`。
+- 下载清单显示当前保存文件名：新增 `cartSavedName`（复用 `formatFilename`），行视图与卡片视图主文件名显示按当前设置计算的保存文件名，与原名不同时显示「原名：xxx」并悬停提示原名；链接条目保持原名；预览 / 灯箱保留原名。
+- 下载队列文件名刷新：新增 `refreshPendingFilenames`，模板模式切换、模板提交、模板输入（防抖）与恢复默认时刷新 `queued` / `paused` 任务的 `filename`（`uniqueFilename(formatFilename(task), task.id)`），已下载 / 下载中 / 失败任务保持原文件名；`loadPersisted` 重新加载时也只重算 `paused`（含恢复的排队/下载中）任务的文件名，已下载 / 失败 / 已取消任务保留原 `filename`；从下载清单加入队列时 `makeTask` 与清单显示一致。
+
 ## [0.3.3] - 2026-12-27
 
 - 帖子页默认不选中：打开帖子页（含从创作者页进入）后文件与链接均未勾选，由用户自行勾选后再加入下载清单或下载。

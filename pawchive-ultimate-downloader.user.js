@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.3
+// @version      0.3.4
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.3';
+  const VERSION = '0.3.4';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -46,7 +46,8 @@
     cart: 'pud:cart:v1',
   };
   const DEFAULT_SETTINGS = {
-    template: '{artist}_{post_id}_{page}_{name}',
+    template: '[{artist}] {title} [{user_id}_{post_id}]',
+    templateRev: 2,
     templateMode: 'default',
     concurrency: 2,
     lang: 'zh-CN',
@@ -208,6 +209,7 @@
       itemDownload: '下载',
       itemCopyLink: '复制链接',
       itemOpen: '打开',
+      itemOriginalName: '原名：{name}',
       itemPreview: '预览',
       itemDownloadFile: '下载此文件',
       itemOpenOriginal: '打开原文件',
@@ -410,7 +412,7 @@
       settingsTemplateModeCustom: '自定义模板',
       settingsTemplateModeHelper: '默认模式不修改原始文件名，仅清理非法字符并处理重名；自定义模式按模板重命名。',
       settingsTemplateDefaultHelper: '保持原始文件名，仅清理非法字符并处理重名（重复时自动追加 (2)、(3)…）。',
-      settingsTemplateCustomHelper: '可用变量如下，文件扩展名会自动补全。',
+      settingsTemplateCustomHelper: '可用变量如下，文件扩展名会自动补全。默认模板：[{artist}] {title} [{user_id}_{post_id}]。',
       settingsTemplateVarsTitle: '可用变量',
       settingsTemplateColVar: '变量',
       settingsTemplateColMeaning: '含义',
@@ -558,6 +560,7 @@
       itemDownload: 'Download',
       itemCopyLink: 'Copy link',
       itemOpen: 'Open',
+      itemOriginalName: 'Original: {name}',
       itemPreview: 'Preview',
       itemDownloadFile: 'Download file',
       itemOpenOriginal: 'Open original',
@@ -760,7 +763,7 @@
       settingsTemplateModeCustom: 'Custom template',
       settingsTemplateModeHelper: 'Default keeps the original filename, only cleaning illegal characters and handling duplicates; Custom renames files using the template.',
       settingsTemplateDefaultHelper: 'Keeps the original filename; only illegal characters are cleaned and duplicates get (2), (3)…',
-      settingsTemplateCustomHelper: 'Available variables below. Extension is appended automatically.',
+      settingsTemplateCustomHelper: 'Available variables below. Extension is appended automatically. Default template: [{artist}] {title} [{user_id}_{post_id}].',
       settingsTemplateVarsTitle: 'Available variables',
       settingsTemplateColVar: 'Variable',
       settingsTemplateColMeaning: 'Meaning',
@@ -1901,6 +1904,29 @@
     return out;
   }
 
+  function refreshPendingFilenames() {
+    let changed = false;
+    state.queue.forEach((task) => {
+      if (task.status !== 'queued' && task.status !== 'paused') return;
+      const next = uniqueFilename(formatFilename(task), task.id);
+      if (next !== task.filename) {
+        task.filename = next;
+        changed = true;
+      }
+    });
+    if (changed) saveQueueSoon();
+    return changed;
+  }
+
+  let templateRefreshTimer = 0;
+  function scheduleTemplateRefresh() {
+    clearTimeout(templateRefreshTimer);
+    templateRefreshTimer = setTimeout(() => {
+      refreshPendingFilenames();
+      if (state.view === 'manager' || state.view === 'queue') renderView();
+    }, 250);
+  }
+
   function uniqueFilename(name, ignoreId) {
     const used = {};
     state.queue.forEach((task) => {
@@ -2467,8 +2493,13 @@
 
   function loadPersisted() {
     const s = storeGet(KEYS.settings, {});
+    let migratedTemplate = false;
     if (s && typeof s === 'object') {
-      if (typeof s.template === 'string' && s.template.trim()) state.settings.template = s.template.trim();
+      if (Number(s.templateRev) === DEFAULT_SETTINGS.templateRev) {
+        if (typeof s.template === 'string' && s.template.trim()) state.settings.template = s.template.trim();
+      } else {
+        migratedTemplate = true;
+      }
       if (s.templateMode === 'custom' || s.templateMode === 'default') state.settings.templateMode = s.templateMode;
       if (s.concurrency !== undefined && isFinite(Number(s.concurrency))) state.settings.concurrency = clampConcurrency(Number(s.concurrency));
       if (s.lang === 'zh-CN' || s.lang === 'en') state.settings.lang = s.lang;
@@ -2477,6 +2508,7 @@
       if (s.viewMode === 'list' || s.viewMode === 'split') state.settings.viewMode = s.viewMode;
       else state.settings.viewMode = 'list';
     }
+    if (migratedTemplate) storeSet(KEYS.settings, state.settings);
     lang = state.settings.lang;
 
     const artists = storeGet(KEYS.artists, {});
@@ -2498,7 +2530,7 @@
         task.speed = 0;
         task.loaded = Number(task.loaded) || 0;
         task.total = Number(task.total) || 0;
-        task.filename = uniqueFilename(formatFilename(task), task.id);
+        if (task.status === 'paused' || !task.filename) task.filename = uniqueFilename(formatFilename(task), task.id);
         state.queue.push(task);
       });
     }
@@ -5847,6 +5879,16 @@ a:hover {
   font-weight: 550;
 }
 
+.item-original-name,
+.card-original-name {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .item-url {
   margin-top: 1px;
   overflow: hidden;
@@ -7993,8 +8035,25 @@ a:hover {
     return '<span class="item-icon item-icon--link cart-link-icon">' + icon('link') + badge + '</span>';
   }
 
+  function cartSavedName(item) {
+    if (!item) return '';
+    if (item.type === 'link') return item.name || '';
+    return formatFilename({
+      name: item.name,
+      artist: item.artist,
+      userId: item.userId,
+      service: item.service,
+      postId: item.postId,
+      title: item.postTitle,
+      page: item.page,
+      published: item.published,
+    });
+  }
+
   function cartRowHtml(item, idx) {
     const isLink = item.type === 'link';
+    const savedName = cartSavedName(item);
+    const renamed = !isLink && savedName !== item.name;
     const badge = urlStatusBadge(item.url);
     const size = isLink ? '' : knownFileSizeByUrl(item.url);
     const thumb = item.thumb ? '<img src="' + safeUrl(item.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
@@ -8024,7 +8083,8 @@ a:hover {
       '<label class="item-check"><input class="input-check" type="checkbox" data-change="cart-select" data-id="' + esc(item.id) + '" data-focus-key="cart-check-' + idx + '"' + (item.selected ? ' checked' : '') + ' aria-label="' + esc(item.name) + '"></label>' +
       media +
       '<div class="item-copy">' +
-        '<div class="item-name"><span class="' + (isLink ? '' : 'mono') + '" title="' + esc(item.name) + '">' + esc(item.name) + '</span></div>' +
+        '<div class="item-name"><span class="' + (isLink ? '' : 'mono') + '" title="' + esc(renamed ? t('itemOriginalName', { name: item.name }) : item.name) + '">' + esc(savedName) + '</span></div>' +
+        (renamed ? '<div class="item-original-name" title="' + esc(item.name) + '">' + esc(t('itemOriginalName', { name: item.name })) + '</div>' : '') +
         urlLine +
         '<div class="item-meta">' + meta + '</div>' +
       '</div>' +
@@ -8033,6 +8093,8 @@ a:hover {
   }
 
   function cartCardHtml(item, idx) {
+    const savedName = cartSavedName(item);
+    const renamed = savedName !== item.name;
     const badge = urlStatusBadge(item.url);
     const size = knownFileSizeByUrl(item.url);
     const thumb = item.thumb ? '<img src="' + safeUrl(item.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
@@ -8043,7 +8105,8 @@ a:hover {
       '<div class="card-select"><input class="input-check" type="checkbox" data-change="cart-select" data-id="' + esc(item.id) + '" data-focus-key="cart-card-check-' + idx + '"' + (item.selected ? ' checked' : '') + ' aria-label="' + esc(item.name) + '"></div>' +
       '<button class="media-button' + (item.thumb ? '' : ' is-broken') + '" type="button" data-action="cart-preview" data-id="' + esc(item.id) + '" data-focus-key="cart-card-pv-' + idx + '" aria-label="' + esc(t('cartPreview') + ' ' + item.name) + '">' + thumb + placeholder + play + '</button>' +
       '<div class="card-caption">' +
-        '<div class="card-title" title="' + esc(item.name) + '">' + esc(item.name) + '</div>' +
+        '<div class="card-title" title="' + esc(renamed ? t('itemOriginalName', { name: item.name }) : item.name) + '">' + esc(savedName) + '</div>' +
+        (renamed ? '<div class="card-original-name" title="' + esc(item.name) + '">' + esc(t('itemOriginalName', { name: item.name })) + '</div>' : '') +
         '<div class="card-meta">' + meta + '</div>' +
         '<div class="cart-card-actions">' +
           '<button class="btn btn--secondary btn--sm" type="button" data-action="cart-item-download" data-id="' + esc(item.id) + '" data-focus-key="cart-card-dl-' + idx + '">' + icon('download') + esc(t('itemDownload')) + '</button>' +
@@ -9188,6 +9251,7 @@ a:hover {
   function resetTemplate() {
     state.settings.template = DEFAULT_SETTINGS.template;
     saveSettingsNow();
+    refreshPendingFilenames();
     log('info', 'settings', '恢复默认文件名模板', { key: 'template', value: state.settings.template });
     renderView();
     const input = els.shadow.getElementById('pud-tpl');
@@ -9659,6 +9723,7 @@ a:hover {
     } else if (kind === 'setting-template-mode') {
       state.settings.templateMode = el.value === 'custom' ? 'custom' : 'default';
       saveSettingsNow();
+      refreshPendingFilenames();
       log('info', 'settings', '文件名模式：' + state.settings.templateMode, { key: 'templateMode', value: state.settings.templateMode });
       renderView();
       toast(t('settingsSaved'), 'info');
@@ -9691,12 +9756,14 @@ a:hover {
       if (!el.value.trim()) {
         state.settings.template = DEFAULT_SETTINGS.template;
         saveSettingsNow();
+        refreshPendingFilenames();
         log('info', 'settings', '模板为空，恢复默认', { key: 'template', value: state.settings.template });
         toast(t('settingsTemplateInvalid'), 'info');
         render();
       } else {
         state.settings.template = el.value.trim();
         saveSettingsNow();
+        refreshPendingFilenames();
         log('info', 'settings', '文件名模板：' + state.settings.template, { key: 'template', value: state.settings.template });
         const prev = els.shadow.getElementById('pud-tpl-preview');
         if (prev) prev.textContent = t('settingsTemplatePreview', { name: templatePreview() });
@@ -9713,6 +9780,7 @@ a:hover {
       if (v.trim()) {
         state.settings.template = v.trim();
         saveSettingsSoon();
+        scheduleTemplateRefresh();
       }
       const prev = els.shadow.getElementById('pud-tpl-preview');
       if (prev) prev.textContent = t('settingsTemplatePreview', { name: templatePreview() });
