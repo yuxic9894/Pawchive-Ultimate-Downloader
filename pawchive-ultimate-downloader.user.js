@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.11
+// @version      0.3.12
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.11';
+  const VERSION = '0.3.12';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -177,10 +177,20 @@
       workLoadMore: '加载更多',
       workLoadingMore: '正在加载…',
       workNoMore: '已加载全部帖子',
-      workRangeInfo: '第 {start}–{end} 帖 · 共 {total} 帖（站点第 {page} 页）',
-      workRangeInfoNoTotal: '第 {start}–{end} 帖（站点第 {page} 页）',
-      workRangeInfoEmpty: '第 {start} 帖起 · 共 {total} 帖（站点第 {page} 页）',
-      workRangeInfoEmptyNoTotal: '第 {start} 帖起（站点第 {page} 页）',
+      workRangeInfo: '第 {start}–{end} 帖 · 共 {total} 帖',
+      workRangeInfoNoTotal: '第 {start}–{end} 帖',
+      workRangeInfoEmpty: '第 {start} 帖起 · 共 {total} 帖',
+      workRangeInfoEmptyNoTotal: '第 {start} 帖起',
+      workRangeFrom: '从第',
+      workRangeTo: '帖 到第',
+      workRangeSuffix: '帖',
+      workRangeLoad: '加载',
+      workRangeLoadTitle: '加载所选范围内的帖子',
+      workRangeAlreadyLoaded: '已加载到第 {n} 帖',
+      workLoadingRangeProgress: '已加载 {loaded} / {total} 帖',
+      workLoadRangeDone: '已加载第 {start}–{end} 帖',
+      workLoadRangeCancelled: '已取消范围加载（本次新增 {n} 帖）',
+      workAllLoaded: '已加载全部 {n} 帖',
       workLoadAll: '加载全部',
       workLoadAllTitle: '从第 1 帖开始加载全部帖子',
       workLoadAllCancel: '取消',
@@ -546,10 +556,20 @@
       workLoadMore: 'Load more',
       workLoadingMore: 'Loading…',
       workNoMore: 'All posts loaded',
-      workRangeInfo: 'Posts {start}–{end} of {total} (site page {page})',
-      workRangeInfoNoTotal: 'Posts {start}–{end} (site page {page})',
-      workRangeInfoEmpty: 'From post {start} of {total} (site page {page})',
-      workRangeInfoEmptyNoTotal: 'From post {start} (site page {page})',
+      workRangeInfo: 'Posts {start}–{end} of {total}',
+      workRangeInfoNoTotal: 'Posts {start}–{end}',
+      workRangeInfoEmpty: 'From post {start} of {total}',
+      workRangeInfoEmptyNoTotal: 'From post {start}',
+      workRangeFrom: 'From post',
+      workRangeTo: 'to post',
+      workRangeSuffix: '',
+      workRangeLoad: 'Load',
+      workRangeLoadTitle: 'Load posts in the chosen range',
+      workRangeAlreadyLoaded: 'Already loaded through post {n}',
+      workLoadingRangeProgress: 'Loaded {loaded} / {total} posts',
+      workLoadRangeDone: 'Loaded posts {start}–{end}',
+      workLoadRangeCancelled: 'Range load cancelled ({n} new posts)',
+      workAllLoaded: 'All {n} posts loaded',
       workLoadAll: 'Load all',
       workLoadAllTitle: 'Load all posts starting from post 1',
       workLoadAllCancel: 'Cancel',
@@ -896,6 +916,8 @@
     creator: null,
     postFilter: 'all',
     creatorFilter: 'all',
+    creatorRangeA: '',
+    creatorRangeB: '',
     managerFilter: 'all',
     cartWorkFilter: 'all',
     cartCollapsed: {},
@@ -1851,10 +1873,12 @@
       avatar: meta.avatar || cachedArtist.avatar || '',
       total: meta.total,
       offset: offset, fetched: 0, hasMore: false, posts: [], loadingMore: false,
-      loadingAll: false, loadAllCancel: false, loadAllError: '',
+      loadingAll: false, loadAllCancel: false, loadAllError: '', loadAllMode: '', loadAllRange: null,
     };
     state.creatorFilter = 'all';
     state.creatorQuery = '';
+    state.creatorRangeA = '';
+    state.creatorRangeB = '';
     state.splitKey = '';
     render();
     let list = null;
@@ -1934,6 +1958,8 @@
       c.hasMore = arr.length >= CREATOR_PAGE_SIZE && added > 0;
       if (c.total && creatorRangeLoaded(c) >= c.total) c.hasMore = false;
       c.loadingMore = false;
+      state.creatorRangeA = '';
+      state.creatorRangeB = '';
       cacheCreator(c, 0);
       log('info', 'creator-more', '加载更多帖子：+' + added, { offset: creatorRangeLoaded(c), total: c.posts.length, hasMore: c.hasMore });
       render();
@@ -1954,6 +1980,8 @@
     c.loadingAll = true;
     c.loadAllCancel = false;
     c.loadAllError = '';
+    c.loadAllMode = 'all';
+    c.loadAllRange = null;
     render();
     const existing = c.posts.slice();
     const existingIds = {};
@@ -2010,11 +2038,15 @@
     const cancelled = !!c.loadAllCancel;
     c.loadingAll = false;
     c.loadAllCancel = false;
+    c.loadAllMode = '';
+    c.loadAllRange = null;
     c.offset = 0;
     c.fetched = c.posts.length;
     c.hasMore = c.loadAllError ? hasMore : (cancelled ? true : hasMore);
     if (!c.loadAllError && c.total && c.fetched >= c.total) c.hasMore = false;
     if (!c.loadAllError) {
+      state.creatorRangeA = '';
+      state.creatorRangeB = '';
       cacheCreator(c, 0);
       let added = 0;
       c.posts.forEach((p) => { if (!existingIds[p.id]) added += 1; });
@@ -2022,6 +2054,123 @@
       else if (added > 0) toast(t('workLoadAllDone', { n: added }), 'success');
     }
     render();
+  }
+
+  async function loadCreatorRange(aRaw, bRaw) {
+    const c = state.creator;
+    if (!c || c.status !== 'ready' || c.loadingAll || c.loadingMore) return;
+    const totalKnown = !!c.total;
+    const total = creatorTotal(c);
+    const loadedEnd = creatorRangeLoaded(c);
+    const defaultB = totalKnown ? Math.min(total, loadedEnd + CREATOR_PAGE_SIZE) : loadedEnd + CREATOR_PAGE_SIZE;
+    let A = parseInt(aRaw, 10);
+    let B = parseInt(bRaw, 10);
+    if (!isFinite(A) || A < 1) A = (c.offset || 0) + 1;
+    if (!isFinite(B) || B < 1) B = defaultB;
+    A = Math.floor(A);
+    B = Math.floor(B);
+    if (A > B) { const tmp = A; A = B; B = tmp; }
+    if (totalKnown) {
+      A = Math.min(A, total);
+      B = Math.min(B, total);
+    }
+    if (A < 1) A = 1;
+    if (B < A) B = A;
+    state.creatorRangeA = String(A);
+    state.creatorRangeB = String(B);
+    const pageStart = Math.floor((A - 1) / CREATOR_PAGE_SIZE) * CREATOR_PAGE_SIZE;
+    const pageEnd = Math.floor((B - 1) / CREATOR_PAGE_SIZE) * CREATOR_PAGE_SIZE;
+    if ((c.offset || 0) === 0 && A === 1 && loadedEnd >= B) {
+      toast(t('workRangeAlreadyLoaded', { n: B }), 'info');
+      render();
+      return;
+    }
+    c.loadingAll = true;
+    c.loadAllCancel = false;
+    c.loadAllError = '';
+    c.loadAllMode = 'range';
+    c.loadAllRange = { a: A, b: B, pageStart: pageStart, pageEnd: pageEnd, loaded: 0 };
+    render();
+    const existingIds = {};
+    c.posts.forEach((p) => { existingIds[p.id] = 1; });
+    const collected = [];
+    const seen = {};
+    let offset = pageStart;
+    let pages = 0;
+    let lastFull = false;
+    let applied = false;
+    let lastRender = Date.now();
+    const applyRange = () => {
+      applied = true;
+      c.posts = collected.slice();
+      c.offset = pageStart;
+      c.fetched = collected.length;
+      if (c.loadAllRange) c.loadAllRange.loaded = collected.length;
+    };
+    try {
+      while (state.creator === c && !c.loadAllCancel && offset <= pageEnd) {
+        if (totalKnown && offset >= total) break;
+        const list = await apiGet('/api/v1/' + c.service + '/user/' + c.userId + '?o=' + offset);
+        if (state.creator !== c) return;
+        if (c.loadAllCancel) break;
+        const arr = Array.isArray(list) ? list : [];
+        arr.forEach((raw) => {
+          const p = normalizeCreatorPost(raw, { service: c.service, userId: c.userId });
+          if (!p.id || seen[p.id]) return;
+          seen[p.id] = 1;
+          collected.push(p);
+        });
+        offset += arr.length;
+        pages += 1;
+        lastFull = arr.length >= CREATOR_PAGE_SIZE;
+        applyRange();
+        log('info', 'creator-load-range', '按范围加载帖子：' + collected.length, { from: A, to: B, offset: offset, total: c.posts.length });
+        const now = Date.now();
+        if (now - lastRender >= 450 || pages % 3 === 0) {
+          render();
+          lastRender = now;
+        }
+        if (!lastFull) break;
+        if (offset <= pageEnd && state.creator === c && !c.loadAllCancel) await sleep(200);
+      }
+    } catch (e) {
+      if (state.creator !== c) return;
+      const msg = (e && e.message) || t('errUnknown');
+      c.loadAllError = msg;
+      log('error', 'creator-load-range', '按范围加载失败：' + msg, { from: A, to: B, offset: offset });
+      toast(t('workLoadError') + '：' + msg, 'error');
+    }
+    if (state.creator !== c) return;
+    const cancelled = !!c.loadAllCancel;
+    c.loadingAll = false;
+    c.loadAllCancel = false;
+    c.loadAllMode = '';
+    c.loadAllRange = null;
+    if (applied) applyRange();
+    if (!c.loadAllError) {
+      const loadedNow = (c.offset || 0) + c.posts.length;
+      c.hasMore = cancelled ? true : (totalKnown ? loadedNow < total : lastFull);
+      state.creatorRangeA = '';
+      state.creatorRangeB = '';
+      cacheCreator(c, 0);
+      let added = 0;
+      c.posts.forEach((p) => { if (!existingIds[p.id]) added += 1; });
+      if (cancelled) toast(t('workLoadRangeCancelled', { n: added }), 'info');
+      else if (c.posts.length) toast(t('workLoadRangeDone', { start: (c.offset || 0) + 1, end: (c.offset || 0) + c.posts.length }), 'success');
+    } else if (applied) {
+      c.hasMore = true;
+    }
+    render();
+  }
+
+  function loadCreatorRangeFromInputs() {
+    const c = state.creator;
+    if (!c || c.status !== 'ready' || c.loadingAll || c.loadingMore) return;
+    const aEl = els ? els.shadow.querySelector('[data-input="creator-range-a"]') : null;
+    const bEl = els ? els.shadow.querySelector('[data-input="creator-range-b"]') : null;
+    const aRaw = aEl ? aEl.value : state.creatorRangeA;
+    const bRaw = bEl ? bEl.value : state.creatorRangeB;
+    loadCreatorRange(aRaw, bRaw);
   }
 
   // ---------------------------------------------------------------------------
@@ -4466,10 +4615,16 @@ a:hover {
 
 .creator-range {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.creator-range-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
+  gap: 8px 10px;
 }
 
 .creator-range-info {
@@ -4481,7 +4636,7 @@ a:hover {
   font-weight: 500;
 }
 
-.creator-range-actions {
+.creator-range-inputs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4489,13 +4644,48 @@ a:hover {
   margin-left: auto;
 }
 
+.creator-range-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.creator-range-suffix {
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.creator-range-num {
+  width: 68px;
+  height: 28px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.creator-range-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
 .creator-range-progress {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
   color: var(--text-2);
   font-size: 11.5px;
+}
+
+.creator-range-row .creator-range-progress {
+  flex: 1 1 auto;
 }
 
 .creator-range-progress--error {
@@ -8307,29 +8497,62 @@ a:hover {
     if (!c.posts.length && !(offset > 0) && !c.loadingAll && !c.loadAllError) return '';
     const totalKnown = !!c.total;
     const total = creatorTotal(c);
-    const page = Math.floor(offset / CREATOR_PAGE_SIZE) + 1;
     const empty = loaded <= offset;
     let info = '';
     if (empty) {
       info = totalKnown
-        ? t('workRangeInfoEmpty', { start: offset + 1, total: total, page: page })
-        : t('workRangeInfoEmptyNoTotal', { start: offset + 1, page: page });
+        ? t('workRangeInfoEmpty', { start: offset + 1, total: total })
+        : t('workRangeInfoEmptyNoTotal', { start: offset + 1 });
     } else {
       const end = totalKnown ? Math.min(loaded, total) : loaded;
       info = totalKnown
-        ? t('workRangeInfo', { start: offset + 1, end: end, total: total, page: page })
-        : t('workRangeInfoNoTotal', { start: offset + 1, end: end, page: page });
+        ? t('workRangeInfo', { start: offset + 1, end: end, total: total })
+        : t('workRangeInfoNoTotal', { start: offset + 1, end: end });
     }
-    let progress = '';
+    const busy = !!c.loadingMore || !!c.loadingAll;
+    const allLoaded = !busy && !c.loadAllError && offset === 0 && !c.hasMore && c.posts.length > 0;
+    let row = '<div class="creator-range-info">' + icon('layers') + '<span>' + esc(info) + '</span></div>';
     if (c.loadingAll) {
-      progress = '<div class="creator-range-progress"><span class="spinner"></span><span>' + esc(totalKnown ? t('workLoadingAllProgress', { loaded: loaded, total: total }) : t('workLoadingAllProgressNoTotal', { loaded: loaded })) + '</span>' +
+      let progText = '';
+      if (c.loadAllMode === 'range' && c.loadAllRange) {
+        const rangeTotal = Math.max(1, c.loadAllRange.b - c.loadAllRange.pageStart);
+        progText = t('workLoadingRangeProgress', { loaded: c.loadAllRange.loaded || 0, total: rangeTotal });
+      } else {
+        progText = totalKnown
+          ? t('workLoadingAllProgress', { loaded: loaded, total: total })
+          : t('workLoadingAllProgressNoTotal', { loaded: loaded });
+      }
+      row += '<div class="creator-range-progress"><span class="spinner"></span><span>' + esc(progText) + '</span>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="creator-load-cancel" data-focus-key="creator-load-cancel">' + icon('x') + esc(t('workLoadAllCancel')) + '</button></div>';
-    } else if (c.loadAllError) {
-      progress = '<div class="creator-range-progress creator-range-progress--error">' + icon('alert') + '<span>' + esc(t('workLoadAllError', { msg: c.loadAllError })) + '</span></div>';
+    } else if (allLoaded) {
+      row += '<div class="creator-range-done">' + icon('check') + '<span>' + esc(t('workAllLoaded', { n: c.posts.length })) + '</span></div>';
+    } else {
+      const defaultA = offset + 1;
+      const defaultB = totalKnown ? Math.min(total, loaded + CREATOR_PAGE_SIZE) : loaded + CREATOR_PAGE_SIZE;
+      const valA = state.creatorRangeA !== '' ? state.creatorRangeA : String(defaultA);
+      const valB = state.creatorRangeB !== '' ? state.creatorRangeB : String(defaultB);
+      const maxAttr = totalKnown ? ' max="' + total + '"' : '';
+      const canLoadAll = c.hasMore || offset > 0;
+      row += '<div class="creator-range-inputs">' +
+        '<label class="creator-range-field"><span>' + esc(t('workRangeFrom')) + '</span><input class="number-input creator-range-num" type="number" min="1"' + maxAttr + ' step="1" data-input="creator-range-a" data-focus-key="creator-range-a" value="' + esc(valA) + '" aria-label="' + esc(t('workRangeFrom')) + '"></label>' +
+        '<label class="creator-range-field"><span>' + esc(t('workRangeTo')) + '</span><input class="number-input creator-range-num" type="number" min="1"' + maxAttr + ' step="1" data-input="creator-range-b" data-focus-key="creator-range-b" value="' + esc(valB) + '" aria-label="' + esc(t('workRangeTo')) + '"></label>' +
+        (t('workRangeSuffix') ? '<span class="creator-range-suffix">' + esc(t('workRangeSuffix')) + '</span>' : '') +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="creator-load-range" data-focus-key="creator-load-range" title="' + esc(t('workRangeLoadTitle')) + '"' + (busy ? ' disabled' : '') + '>' + icon('download') + esc(t('workRangeLoad')) + '</button>' +
+      '</div>';
+      if (c.hasMore) {
+        row += '<button class="btn btn--secondary btn--sm' + (c.loadingMore ? ' is-busy' : '') + '" type="button" data-action="work-load-more" data-focus-key="work-load-more"' + (busy ? ' disabled' : '') + '>' + (c.loadingMore ? '<span class="spinner"></span>' + esc(t('workLoadingMore')) : icon('chevron-down') + esc(t('workLoadMore'))) + '</button>';
+      }
+      if (canLoadAll) {
+        row += '<button class="btn btn--secondary btn--sm' + (c.loadingAll ? ' is-busy' : '') + '" type="button" data-action="creator-load-all" data-focus-key="creator-load-all" title="' + esc(t('workLoadAllTitle')) + '"' + (busy ? ' disabled' : '') + '>' + icon('download') + esc(t('workLoadAll')) + '</button>';
+      }
+    }
+    let err = '';
+    if (c.loadAllError && !c.loadingAll) {
+      err = '<div class="creator-range-progress creator-range-progress--error">' + icon('alert') + '<span>' + esc(t('workLoadAllError', { msg: c.loadAllError })) + '</span></div>';
     }
     return '<div class="card creator-range">' +
-      '<div class="creator-range-info">' + icon('layers') + '<span>' + esc(info) + '</span></div>' +
-      progress +
+      '<div class="creator-range-row">' + row + '</div>' +
+      err +
     '</div>';
   }
 
@@ -8407,26 +8630,8 @@ a:hover {
     } else {
       body = '<div class="post-list">' + visiblePosts.map((p, pi) => postRowHtml(p, pi)).join('') + '</div>';
     }
-    if (c.posts.length && visiblePosts.length) {
-      const canLoadAll = c.hasMore || (c.offset || 0) > 0;
-      const busy = !!c.loadingMore || !!c.loadingAll;
-      const rowBtns = [];
-      if (c.hasMore) {
-        rowBtns.push('<button class="btn btn--secondary btn--md' + (c.loadingMore ? ' is-busy' : '') + '" type="button" data-action="work-load-more" data-focus-key="work-load-more"' + (busy ? ' disabled' : '') + '>' + (c.loadingMore ? '<span class="spinner"></span>' + esc(t('workLoadingMore')) : icon('chevron-down') + esc(t('workLoadMore'))) + '</button>');
-      }
-      if (canLoadAll) {
-        rowBtns.push('<button class="btn btn--secondary btn--md' + (c.loadingAll ? ' is-busy' : '') + '" type="button" data-action="creator-load-all" data-focus-key="creator-load-all" title="' + esc(t('workLoadAllTitle')) + '"' + (busy ? ' disabled' : '') + '>' + icon('download') + esc(t('workLoadAll')) + '</button>');
-      }
-      if (c.loadingAll) {
-        const loadedNow = creatorRangeLoaded(c);
-        const totalNow = creatorTotal(c);
-        rowBtns.push('<span class="load-more-progress"><span class="spinner"></span>' + esc(c.total ? t('workLoadingAllProgress', { loaded: loadedNow, total: totalNow }) : t('workLoadingAllProgressNoTotal', { loaded: loadedNow })) + '</span>');
-        rowBtns.push('<button class="btn btn--ghost btn--md" type="button" data-action="creator-load-cancel" data-focus-key="creator-load-cancel-bottom">' + icon('x') + esc(t('workLoadAllCancel')) + '</button>');
-      }
-      body += '<div class="load-more-row">' + (rowBtns.length ? rowBtns.join('') : '<span>' + esc(t('workNoMore')) + '</span>') + '</div>';
-    }
     const splitActive = state.settings.viewMode === 'split' && visiblePosts.length > 0;
-    return '<div class="view' + (splitActive ? ' view--split' : '') + '">' + head + creatorRangeHtml(c) + search + toolbar + body + '</div>';
+    return '<div class="view' + (splitActive ? ' view--split' : '') + '">' + head + search + toolbar + body + creatorRangeHtml(c) + '</div>';
   }
 
   // ---------------------------------------------------------------------------
@@ -9159,6 +9364,8 @@ a:hover {
     state.creator = hit.creator;
     state.post = null;
     state.view = 'work';
+    state.creatorRangeA = '';
+    state.creatorRangeB = '';
     const want = splitKey !== undefined ? splitKey : (hit.splitKey || '');
     state.splitKey = want && hit.creator.posts.some((p) => 'post:' + p.id === want) ? want : '';
     render();
@@ -9870,6 +10077,9 @@ a:hover {
       case 'creator-load-all':
         loadAllCreatorPosts();
         break;
+      case 'creator-load-range':
+        loadCreatorRangeFromInputs();
+        break;
       case 'creator-load-cancel': {
         const c = state.creator;
         if (c && c.loadingAll) {
@@ -10303,6 +10513,10 @@ a:hover {
       }
       const prev = els.shadow.getElementById('pud-tpl-preview');
       if (prev) prev.textContent = t('settingsTemplatePreview', { name: templatePreview() });
+    } else if (kind === 'creator-range-a') {
+      state.creatorRangeA = el.value;
+    } else if (kind === 'creator-range-b') {
+      state.creatorRangeB = el.value;
     } else if (SEARCH_INPUT_STATE[kind]) {
       if (composing || e.isComposing) return;
       const value = el.value;
@@ -10317,6 +10531,15 @@ a:hover {
   }
 
   function onKeydown(e) {
+    if (e.key === 'Enter') {
+      const el = e.target;
+      const kind = el && el.getAttribute ? el.getAttribute('data-input') : '';
+      if (kind === 'creator-range-a' || kind === 'creator-range-b') {
+        e.preventDefault();
+        loadCreatorRangeFromInputs();
+      }
+      return;
+    }
     if (e.key !== 'Tab') return;
     const layer = state.confirm
       ? els.confirm.querySelector('.confirm-dialog')

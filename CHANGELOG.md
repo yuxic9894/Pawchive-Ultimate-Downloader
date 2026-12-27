@@ -2,6 +2,15 @@
 
 All notable changes will be documented here.
 
+## [0.3.12] - 2026-12-27
+
+- 范围卡片移至创作者列表底部：顶部不再显示范围卡片，列表底部（搜索 / 工具栏 / 帖子列表之后）显示一张范围卡片，合并原来的范围文字、输入框、「加载」「加载更多」「加载全部」、进度 / 取消与错误行；范围文字简化为「第 51–100 帖 · 共 1046 帖」（去掉「站点第 N 页」）。
+- 新增「从第 [A] 帖 到第 [B] 帖」范围加载：`loadCreatorRange(a, b)` / `loadCreatorRangeFromInputs()`，默认 A = `offset + 1`、B = min(总数, 已加载末尾 + 50)；1 ≤ A ≤ B ≤ 总数，A > B 自动交换，超出总数收敛到总数；按 50 帖一页对齐加载覆盖 A..B 的所有页（`floor((A-1)/50)` 到 `floor((B-1)/50)`），按 offset 升序合并去重并替换当前列表；加载后 `creator.offset = 页起始 offset`，范围文字显示实际页范围（如 A=60、B=150 → 第 51–150 帖）；`hasMore` 按已加载末尾与总数计算；若从第 1 帖开始且 B 不超过已加载末尾则不发请求并提示「已加载到第 N 帖」。
+- 范围加载进度 / 取消 / 错误：加载中显示「已加载 X / Y 帖」（Y = B − 起始 offset）与「取消」，节流渲染；取消或出错且尚未收到任何响应时保留原列表；出错保留输入值可重试；完成后提示「已加载第 A'–B' 帖」。
+- 全部加载完（`offset = 0` 且无更多页）时卡片右侧显示「已加载全部 N 帖」并隐藏输入框与按钮；空状态（`offset > 0` 且无帖子）同样显示底部范围卡片与「加载全部」；「加载更多」从已加载末尾继续 50 帖，「加载全部」仍从第 1 页加载所有页。
+- 新增 i18n 文案（`workRangeFrom` / `workRangeTo` / `workRangeSuffix` / `workRangeLoad` / `workRangeLoadTitle` / `workRangeAlreadyLoaded` / `workLoadingRangeProgress` / `workLoadRangeDone` / `workLoadRangeCancelled` / `workAllLoaded`）与底部范围卡片样式；输入框支持回车触发加载。
+- 更新 `docs/TESTING.md`（底部范围卡片、按范围加载、进度 / 取消 / 错误、空状态范围卡片检查项与已知限制）。
+
 ## [0.3.11] - 2026-12-27
 
 - 清空 / 删除操作立即持久化：新增 `saveHistoryNow`，`saveQueueNow` / `saveHistoryNow` / `saveSettingsNow` / `saveCartNow` / `saveLogsNow` / `saveArtistsNow` 统一清除对应防抖计时器并立即写入；`clearHistory`、`removeHistory`、`addHistory`、`clearFinishedTasks`、`removeTask`、`onQueueChanged`（暂停 / 继续 / 取消 / 重试等）、入队 / 再次下载 / 临时链接刷新、清空下载清单与移除条目均改为立即保存，清空后立刻刷新或关闭页面不再恢复旧数据。
