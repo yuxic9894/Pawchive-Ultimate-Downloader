@@ -2,6 +2,13 @@
 
 All notable changes will be documented here.
 
+## [0.3.7] - 2026-12-27
+
+- 修复作品封面缩略图：新增 `postCoverThumb(post)`，按文件顺序查找第一个 `kind === 'image'` 且 `thumb` 非空的文件作为封面；列表视图帖子行、分栏列表行、分栏详情预览统一使用（视频 / 压缩包排在前面时不再因首文件缩略图 404 而空白）；无图片作品显示占位图标、不出现破图。
+- 仅给图片文件生成缩略图：`normalizePost`（API 与 DOM 回退路径）与 `normalizeCreatorPost` 只对 `kind === 'image'` 设置 `thumb`，视频 / 压缩包 / 其它不再生成缩略图 URL，避免 404 请求与破图；帖子页、下载清单、历史记录中视频等条目显示类型图标占位（`fileRowLabelHtml` 占位图标补充图片类型）。
+- 修复 `buildThumbUrl` 路径规则：首段长度 > 2 时去掉第一个字符（`/2f2/32/...` → `f2/32/...`），首段为 2 字符时原样保留（`/62/ff/...` → `62/ff/...`，原规则会变成 `2/ff/...` → 404）。
+- 更新 `docs/TESTING.md`（文件行缩略图与占位、作品封面缩略图、下载清单缩略图占位检查项）。
+
 ## [0.3.6] - 2026-12-27
 
 - 默认视图改为分栏：`DEFAULT_SETTINGS.viewMode = 'split'`；新增 `viewModeRev: 2` 版本标记，`loadPersisted` 发现旧设置缺少该标记时一次性将已保存的 `list` 默认值切到 `split` 并写回，之后用户手动切换「列表 / 分栏」会被保留。

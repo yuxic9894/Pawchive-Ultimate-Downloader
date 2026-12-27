@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.6
+// @version      0.3.7
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.6';
+  const VERSION = '0.3.7';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -1250,7 +1250,7 @@
     const p = String(path || '');
     const m = /^\/([^/]+)\/(.+)$/.exec(p);
     if (!m) return '';
-    const first = m[1].length > 1 ? m[1].slice(1) : m[1];
+    const first = m[1].length > 2 ? m[1].slice(1) : m[1];
     return 'https://img.pawchive.pw/thumbnail/data/' + first + '/' + m[2];
   }
 
@@ -1486,8 +1486,9 @@
       let altUrl = f.server ? buildAltFileUrl(f.server, f.path, name) : '';
       if (!url && dom) { url = dom.url; altUrl = ''; }
       if (!url) return;
-      let thumb = buildThumbUrl(f.path);
-      if (!thumb && dom) thumb = dom.thumb;
+      const kind = kindOf(name);
+      let thumb = kind === 'image' ? buildThumbUrl(f.path) : '';
+      if (!thumb && dom && kind === 'image') thumb = dom.thumb;
       files.push({
         key: 'f' + files.length + '_' + name,
         name: name,
@@ -1496,7 +1497,7 @@
         url: url,
         altUrl: altUrl,
         thumb: thumb,
-        kind: kindOf(name),
+        kind: kind,
         selected: false,
         page: files.length + 1,
       });
@@ -1505,6 +1506,7 @@
     if (raw && Array.isArray(raw.attachments)) raw.attachments.forEach((a, i) => push(a, i + 1));
     if (!files.length && domInfo && domInfo.files && domInfo.files.length) {
       domInfo.files.forEach((f, i) => {
+        const kind = f.kind || kindOf(f.name);
         files.push({
           key: 'd' + i + '_' + f.name,
           name: f.name,
@@ -1512,8 +1514,8 @@
           server: '',
           url: f.url,
           altUrl: '',
-          thumb: f.thumb || '',
-          kind: f.kind || kindOf(f.name),
+          thumb: kind === 'image' ? (f.thumb || '') : '',
+          kind: kind,
           selected: false,
           page: i + 1,
         });
@@ -1550,6 +1552,7 @@
     const push = (f, idx) => {
       if (!f || !f.path || !f.server) return;
       const name = String(f.name || '').trim() || baseNameOf(f.path) || ('file_' + (idx + 1));
+      const kind = kindOf(name);
       files.push({
         key: 'f' + files.length + '_' + name,
         name: name,
@@ -1557,8 +1560,8 @@
         server: f.server,
         url: buildFileUrl(f.server, f.path, name),
         altUrl: buildAltFileUrl(f.server, f.path, name),
-        thumb: buildThumbUrl(f.path),
-        kind: kindOf(name),
+        thumb: kind === 'image' ? buildThumbUrl(f.path) : '',
+        kind: kind,
         selected: false,
         page: files.length + 1,
       });
@@ -7783,7 +7786,7 @@ a:hover {
     const fthumb = f.thumb ? '<img src="' + safeUrl(f.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
     return '<label class="file-row">' +
       '<input class="input-check" type="checkbox" data-change="creator-file" data-post="' + esc(post.id) + '" data-key="' + esc(f.key) + '" data-focus-key="cfile-' + (pi === undefined ? 's' : pi) + '-' + fi + '"' + (f.selected ? ' checked' : '') + '>' +
-      '<span class="file-row-thumb' + (f.thumb ? '' : ' is-broken') + '">' + fthumb + '<span class="media-placeholder">' + icon(f.kind === 'video' ? 'film' : (f.kind === 'archive' ? 'archive' : 'file')) + '</span></span>' +
+      '<span class="file-row-thumb' + (f.thumb ? '' : ' is-broken') + '">' + fthumb + '<span class="media-placeholder">' + icon(f.kind === 'video' ? 'film' : (f.kind === 'archive' ? 'archive' : (f.kind === 'image' ? 'image' : 'file'))) + '</span></span>' +
       '<span class="file-row-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
       '<span class="file-row-meta">' + esc(kindLabel(f.kind)) + '</span>' +
     '</label>';
@@ -7863,10 +7866,18 @@ a:hover {
     return creatorGroupedHtml(post, pi);
   }
 
+  function postCoverThumb(post) {
+    const files = (post && post.files) || [];
+    for (let i = 0; i < files.length; i += 1) {
+      const f = files[i];
+      if (f && f.kind === 'image' && f.thumb) return f.thumb;
+    }
+    return '';
+  }
+
   function postRowHtml(post, pi) {
-    const files = post.files || [];
     const sel = postSelection(post);
-    const thumb = files[0] && files[0].thumb ? files[0].thumb : '';
+    const thumb = postCoverThumb(post);
     const countText = postCountText(post);
     const thumbHtml = '<button class="post-thumb' + (thumb ? '' : ' is-broken') + '" type="button" data-action="work-toggle-post" data-post="' + esc(post.id) + '" data-focus-key="post-thumb-' + pi + '" aria-label="' + esc(post.title) + '">' +
       (thumb ? '<img src="' + safeUrl(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') +
@@ -7927,10 +7938,9 @@ a:hover {
 
   function creatorSplitDetailHtml(post) {
     const c = state.creator;
-    const files = post.files || [];
     const sel = postSelection(post);
     const content = creatorPostContent(post);
-    const thumb = (files[0] && files[0].thumb) || '';
+    const thumb = postCoverThumb(post);
     let filesHtml = '';
     if (!post.filesLoaded) {
       filesHtml = '<div class="post-files-empty">' + esc(t('creatorFilesLoading')) + '</div>';
@@ -7966,9 +7976,8 @@ a:hover {
     let current = state.splitKey ? allPosts.find((p) => 'post:' + p.id === state.splitKey) : null;
     if (!current) { current = posts[0]; state.splitKey = 'post:' + current.id; }
     const list = posts.map((p, pi) => {
-      const files = p.files || [];
       const sel = postSelection(p);
-      const thumb = (files[0] && files[0].thumb) || '';
+      const thumb = postCoverThumb(p);
       const countText = postCountText(p);
       return '<div class="split-row' + ('post:' + p.id === state.splitKey ? ' is-active' : '') + '">' +
         '<label class="item-check"><input class="input-check" type="checkbox" data-change="post-select" data-post="' + esc(p.id) + '" data-focus-key="psplit-check-' + pi + '"' + (sel.all ? ' checked' : '') + (sel.some ? ' data-indeterminate="1"' : '') + ' aria-label="' + esc(t('creatorSelectPost')) + '"></label>' +
