@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.4
+// @version      0.3.5
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.4';
+  const VERSION = '0.3.5';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -6757,6 +6757,8 @@ a:hover {
     shadow.addEventListener('click', onClick);
     shadow.addEventListener('change', onChange);
     shadow.addEventListener('input', onInput);
+    shadow.addEventListener('compositionstart', onCompositionStart);
+    shadow.addEventListener('compositionend', onCompositionEnd);
     shadow.addEventListener('keydown', onKeydown);
     shadow.addEventListener('error', onImgError, true);
     document.addEventListener('keydown', onDocKeydown, true);
@@ -9771,6 +9773,50 @@ a:hover {
     }
   }
 
+  const SEARCH_INPUT_STATE = { 'cart-query': 'cartQuery', 'creator-query': 'creatorQuery', 'post-query': 'postQuery' };
+  let composing = false;
+  let searchDebounceTimer = 0;
+  let compositionTimer = 0;
+
+  function renderSearchQuery(kind, value, restoreFocus) {
+    const stateKey = SEARCH_INPUT_STATE[kind];
+    if (!stateKey) return;
+    state[stateKey] = value;
+    const active = els.shadow.activeElement;
+    const sameInput = active && active.getAttribute && active.getAttribute('data-input') === kind;
+    const pos = sameInput && typeof active.selectionStart === 'number' ? active.selectionStart : value.length;
+    renderView();
+    if (!restoreFocus) return;
+    const input = els.shadow.querySelector('[data-input="' + kind + '"]');
+    if (input) {
+      input.focus();
+      try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function onCompositionStart(e) {
+    const el = e.target;
+    if (!el || !el.getAttribute) return;
+    if (!SEARCH_INPUT_STATE[el.getAttribute('data-input')]) return;
+    composing = true;
+    clearTimeout(searchDebounceTimer);
+    clearTimeout(compositionTimer);
+  }
+
+  function onCompositionEnd(e) {
+    const el = e.target;
+    if (!el || !el.getAttribute) return;
+    const kind = el.getAttribute('data-input');
+    if (!SEARCH_INPUT_STATE[kind]) return;
+    composing = false;
+    clearTimeout(searchDebounceTimer);
+    clearTimeout(compositionTimer);
+    compositionTimer = setTimeout(() => {
+      const input = els.shadow.querySelector('[data-input="' + kind + '"]');
+      renderSearchQuery(kind, input ? input.value : el.value, true);
+    }, 0);
+  }
+
   function onInput(e) {
     const el = e.target;
     if (!el || !el.getAttribute) return;
@@ -9784,33 +9830,16 @@ a:hover {
       }
       const prev = els.shadow.getElementById('pud-tpl-preview');
       if (prev) prev.textContent = t('settingsTemplatePreview', { name: templatePreview() });
-    } else if (kind === 'cart-query') {
-      state.cartQuery = el.value;
-      const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
-      renderView();
-      const input = els.shadow.querySelector('[data-input="cart-query"]');
-      if (input) {
-        input.focus();
-        try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
-      }
-    } else if (kind === 'creator-query') {
-      state.creatorQuery = el.value;
-      const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
-      renderView();
-      const input = els.shadow.querySelector('[data-input="creator-query"]');
-      if (input) {
-        input.focus();
-        try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
-      }
-    } else if (kind === 'post-query') {
-      state.postQuery = el.value;
-      const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
-      renderView();
-      const input = els.shadow.querySelector('[data-input="post-query"]');
-      if (input) {
-        input.focus();
-        try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
-      }
+    } else if (SEARCH_INPUT_STATE[kind]) {
+      if (composing || e.isComposing) return;
+      const value = el.value;
+      state[SEARCH_INPUT_STATE[kind]] = value;
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        const input = els.shadow.querySelector('[data-input="' + kind + '"]');
+        if (!input || input.value !== value) return;
+        renderSearchQuery(kind, value, els.shadow.activeElement === input);
+      }, 120);
     }
   }
 

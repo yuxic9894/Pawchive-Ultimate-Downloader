@@ -2,6 +2,13 @@
 
 All notable changes will be documented here.
 
+## [0.3.5] - 2026-12-27
+
+- 修复中文输入法 BUG：`cart-query` / `creator-query` / `post-query` 搜索框在 IME 组合期间不再触发 `renderView()` 重建输入框，拼音不会混入查询（如「银狼」不再变成「银狼langlanlalyinyingyinyiy」）。
+- 新增 shadow root 级 `compositionstart` / `compositionend` 监听：组合期间忽略 `input` 事件（同时检查 `e.isComposing`），不更新 state、不重建输入框；`compositionend` 后通过 `setTimeout(0)` 读取输入框当前值统一应用查询并 `renderView()`，恢复焦点与光标位置（兼容 Safari 下 `compositionend` 与 `input` 的先后顺序）。
+- 普通输入改为 120ms 防抖：输入时先更新 state，防抖结束后再 `renderView()` 并恢复焦点/光标；清空按钮、匹配计数与筛选逻辑保持正常。
+- 更新 `docs/TESTING.md`（三个搜索框的中文输入法检查项）。
+
 ## [0.3.4] - 2026-12-27
 
 - 自定义模板默认值改为 `[{artist}] {title} [{user_id}_{post_id}]`：`DEFAULT_SETTINGS.template`、设置页「自定义模板」输入框默认值、实时预览与「恢复默认」统一使用该模板；默认模式（保持原始文件名）行为不变。
