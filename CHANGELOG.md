@@ -2,6 +2,13 @@
 
 All notable changes will be documented here.
 
+## [0.3.9] - 2026-12-27
+
+- 支持 `preview_only` / `deferred` 临时链接文件：`normalizePost` 与 `normalizeCreatorPost` 改用 `buildFileEntry`，接受只有 `temp_url`（无 `server`）的文件（`url = temp_url`、`altUrl = ''`，保留 `path` / `server` / `tempUrl` / `tempExpires` / `previewOnly` / `deferred`）；`raw.file` 为 `{}` 时跳过；有 `path` 的图片用 `buildThumbUrl(path)` 生成缩略图，无 `path` 的 deferred 文件留空用图标占位；封面取第一个有缩略图的图片。
+- 临时链接自动刷新：新增 `isTempUrl` / `refreshTempUrl` / `refreshTempTaskUrl` / `isTempExpiredError`；`runTask` 下载前若任务 URL 是临时链接（`t*.pawchive.pw` 或带 `e=`+`s=`）先请求 `/api/v1/{service}/user/{userId}/post/{postId}` 按文件名匹配最新 `temp_url`；下载返回 403/410 时刷新后重试一次（XHR 与 GM_download 路径均支持）；覆盖队列恢复的暂停任务、下载清单与历史记录再次下载。
+- 文件行新增「临时链接」标记（`tempLinkBadgeHtml`，悬停提示「临时链接，过期前请下载」），覆盖帖子页列表 / 分栏行、分栏详情、创作者展开与分栏详情。
+- 更新 `docs/TESTING.md`（临时链接文件显示、缩略图 / 占位、自动刷新检查项与已知限制）。
+
 ## [0.3.8] - 2026-12-27
 
 - 创作者页分页同步站点 `?o=N`：`parseRoute` 读取地址栏 `o` 参数（默认 0）作为起始 offset，`loadCreator` 请求 `?o={offset}`；范围栏显示「第 51–100 帖 · 共 1046 帖（站点第 2 页）」（总数取页面 `Showing x - y of z`，无总数时显示已加载范围）。

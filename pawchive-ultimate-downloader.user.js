@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.8
+// @version      0.3.9
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.8';
+  const VERSION = '0.3.9';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -191,6 +191,8 @@
       workLoadAllError: '加载全部中断：{msg}，可重试。',
       workLoadAllCancelled: '已取消加载全部（本次新增 {n} 帖）',
       workLoadAllDone: '已加载全部剩余帖子（新增 {n} 帖）',
+      tempLinkBadge: '临时链接',
+      tempLinkHint: '临时链接，过期前请下载',
       workDownloadPost: '下载本帖',
       workDownloadAllPosts: '下载全部帖子',
       workExpandPost: '展开文件',
@@ -556,6 +558,8 @@
       workLoadAllError: 'Load all stopped: {msg}. You can retry.',
       workLoadAllCancelled: 'Load all cancelled ({n} new posts)',
       workLoadAllDone: 'Loaded all remaining posts ({n} new)',
+      tempLinkBadge: 'Temp link',
+      tempLinkHint: 'Temporary link — download before it expires',
       workDownloadPost: 'Download post',
       workDownloadAllPosts: 'Download all posts',
       workExpandPost: 'Show files',
@@ -1291,6 +1295,18 @@
     return 'https://img.pawchive.pw/thumbnail/data/' + first + '/' + m[2];
   }
 
+  function isTempUrl(url) {
+    const s = String(url || '').trim();
+    if (!s) return false;
+    try {
+      const u = new URL(s, location.origin);
+      if (/^t\d+\.pawchive\.pw$/i.test(u.hostname)) return true;
+      return u.searchParams.has('e') && u.searchParams.has('s');
+    } catch (e) {
+      return /^https?:\/\/t\d+\.pawchive\.pw\//i.test(s);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Link extraction (post content HTML + embed)
   // ---------------------------------------------------------------------------
@@ -1509,6 +1525,47 @@
     return posts;
   }
 
+  function buildFileEntry(f, idx, dom, keyIndex) {
+    if (!f || typeof f !== 'object') return null;
+    const path = typeof f.path === 'string' ? f.path.trim() : '';
+    const server = typeof f.server === 'string' ? f.server.trim() : '';
+    const tempUrl = typeof f.temp_url === 'string' ? f.temp_url.trim() : '';
+    const name = String(f.name || '').trim() || (path ? baseNameOf(path) : '') || ('file_' + (idx + 1));
+    let url = '';
+    let altUrl = '';
+    if (server && path) {
+      url = buildFileUrl(server, path, name);
+      altUrl = buildAltFileUrl(server, path, name);
+    } else if (tempUrl) {
+      url = tempUrl;
+      altUrl = '';
+    }
+    if (!url && dom) { url = dom.url || ''; altUrl = ''; }
+    if (!url) return null;
+    const kind = kindOf(name);
+    let thumb = '';
+    if (kind === 'image') {
+      if (path) thumb = buildThumbUrl(path);
+      if (!thumb && dom) thumb = dom.thumb || '';
+    }
+    return {
+      key: 'f' + keyIndex + '_' + name,
+      name: name,
+      path: path,
+      server: server,
+      url: url,
+      altUrl: altUrl,
+      thumb: thumb,
+      kind: kind,
+      tempUrl: tempUrl,
+      tempExpires: String(f.temp_expires || ''),
+      previewOnly: !!f.preview_only,
+      deferred: !!f.deferred,
+      selected: false,
+      page: keyIndex + 1,
+    };
+  }
+
   function normalizePost(raw, ctx, domInfo) {
     const domByName = {};
     if (domInfo && domInfo.files) {
@@ -1516,28 +1573,11 @@
     }
     const files = [];
     const push = (f, idx) => {
-      if (!f || !f.path) return;
-      const name = String(f.name || '').trim() || baseNameOf(f.path) || ('file_' + (idx + 1));
-      const dom = domByName[name];
-      let url = f.server ? buildFileUrl(f.server, f.path, name) : '';
-      let altUrl = f.server ? buildAltFileUrl(f.server, f.path, name) : '';
-      if (!url && dom) { url = dom.url; altUrl = ''; }
-      if (!url) return;
-      const kind = kindOf(name);
-      let thumb = kind === 'image' ? buildThumbUrl(f.path) : '';
-      if (!thumb && dom && kind === 'image') thumb = dom.thumb;
-      files.push({
-        key: 'f' + files.length + '_' + name,
-        name: name,
-        path: f.path,
-        server: f.server || '',
-        url: url,
-        altUrl: altUrl,
-        thumb: thumb,
-        kind: kind,
-        selected: false,
-        page: files.length + 1,
-      });
+      if (!f || typeof f !== 'object') return;
+      const name = String(f.name || '').trim() || (typeof f.path === 'string' && f.path ? baseNameOf(f.path) : '') || ('file_' + (idx + 1));
+      const entry = buildFileEntry(f, idx, domByName[name], files.length);
+      if (!entry) return;
+      files.push(entry);
     };
     if (raw && raw.file) push(raw.file, 0);
     if (raw && Array.isArray(raw.attachments)) raw.attachments.forEach((a, i) => push(a, i + 1));
@@ -1553,6 +1593,10 @@
           altUrl: '',
           thumb: kind === 'image' ? (f.thumb || '') : '',
           kind: kind,
+          tempUrl: '',
+          tempExpires: '',
+          previewOnly: false,
+          deferred: false,
           selected: false,
           page: i + 1,
         });
@@ -1587,21 +1631,10 @@
   function normalizeCreatorPost(raw, ctx) {
     const files = [];
     const push = (f, idx) => {
-      if (!f || !f.path || !f.server) return;
-      const name = String(f.name || '').trim() || baseNameOf(f.path) || ('file_' + (idx + 1));
-      const kind = kindOf(name);
-      files.push({
-        key: 'f' + files.length + '_' + name,
-        name: name,
-        path: f.path,
-        server: f.server,
-        url: buildFileUrl(f.server, f.path, name),
-        altUrl: buildAltFileUrl(f.server, f.path, name),
-        thumb: kind === 'image' ? buildThumbUrl(f.path) : '',
-        kind: kind,
-        selected: false,
-        page: files.length + 1,
-      });
+      if (!f || typeof f !== 'object') return;
+      const entry = buildFileEntry(f, idx, null, files.length);
+      if (!entry) return;
+      files.push(entry);
     };
     if (raw && raw.file) push(raw.file, 0);
     if (raw && Array.isArray(raw.attachments)) raw.attachments.forEach((a, i) => push(a, i + 1));
@@ -2247,6 +2280,49 @@
     });
   }
 
+  function isTempExpiredError(e) {
+    if (!e) return false;
+    if (e.status === 403 || e.status === 410) return true;
+    return /\b(403|410)\b/.test(String(e.message || e.error || e.details || ''));
+  }
+
+  async function refreshTempUrl(task) {
+    if (!task || !task.service || !task.userId || !task.postId) return '';
+    const data = await apiGet('/api/v1/' + task.service + '/user/' + task.userId + '/post/' + task.postId);
+    const rawFiles = [];
+    if (data && data.file && typeof data.file === 'object') rawFiles.push(data.file);
+    if (data && Array.isArray(data.attachments)) data.attachments.forEach((a) => rawFiles.push(a));
+    const want = String(task.name || '').trim();
+    let hit = null;
+    for (let i = 0; i < rawFiles.length; i += 1) {
+      const f = rawFiles[i];
+      if (!f || typeof f !== 'object') continue;
+      const n = String(f.name || '').trim() || (typeof f.path === 'string' && f.path ? baseNameOf(f.path) : '');
+      if (want && n === want) { hit = f; break; }
+    }
+    if (!hit) return '';
+    const tempUrl = typeof hit.temp_url === 'string' ? hit.temp_url.trim() : '';
+    if (tempUrl) return tempUrl;
+    if (hit.server && hit.path) return buildFileUrl(hit.server, hit.path, want || hit.name || '');
+    return '';
+  }
+
+  async function refreshTempTaskUrl(task, reason) {
+    if (!task || !isTempUrl(task.url)) return false;
+    if (!task.service || !task.userId || !task.postId) return false;
+    try {
+      const fresh = await refreshTempUrl(task);
+      if (!fresh || fresh === task.url) return false;
+      log('info', 'temp-refresh', '刷新临时链接：' + task.filename, { id: task.id, postId: task.postId, reason: reason || 'before-download' });
+      task.url = fresh;
+      saveQueueSoon();
+      return true;
+    } catch (e) {
+      log('warn', 'temp-refresh', '刷新临时链接失败：' + ((e && e.message) || String(e)), { id: task.id, postId: task.postId, reason: reason || 'before-download' });
+      return false;
+    }
+  }
+
   async function runTask(task) {
     if (task.status !== 'queued') return;
     task.status = 'downloading';
@@ -2289,12 +2365,20 @@
     const tryXhr = mode === 'auto' || mode === 'xhr';
     const tryGm = mode === 'auto' || mode === 'gm';
     log('info', 'task-start', '开始下载：' + task.filename, { id: task.id, mode: mode, url: task.url, filename: task.filename, postId: task.postId });
+    if (isTempUrl(task.url)) await refreshTempTaskUrl(task, 'before-download');
     if (tryXhr) {
       try {
         result = await downloadWithXHR(task, hooks, task.url);
       } catch (e) {
         lastErr = e;
-        if (!ctrl.aborted && task.altUrl && task.altUrl !== task.url && isNotFoundError(e)) {
+        if (!ctrl.aborted && isTempExpiredError(e) && await refreshTempTaskUrl(task, 'http-' + (e.status || 'expired'))) {
+          try {
+            result = await downloadWithXHR(task, hooks, task.url);
+          } catch (e2) {
+            lastErr = e2;
+          }
+        }
+        if (!result && !ctrl.aborted && task.altUrl && task.altUrl !== task.url && isNotFoundError(e)) {
           log('warn', 'xhr-retry', '主地址 404，尝试备用地址', { altUrl: task.altUrl });
           try {
             result = await downloadWithXHR(task, hooks, task.altUrl);
@@ -2316,6 +2400,13 @@
         result = await downloadWithGM(task, hooks);
       } catch (e) {
         lastErr = e;
+        if (!ctrl.aborted && isTempExpiredError(e) && await refreshTempTaskUrl(task, 'gm-expired')) {
+          try {
+            result = await downloadWithGM(task, hooks);
+          } catch (e2) {
+            lastErr = e2;
+          }
+        }
       }
     }
     activeTasks.delete(task.id);
@@ -7640,7 +7731,7 @@ a:hover {
       '<span class="item-icon item-icon--' + esc(f.kind) + '">' + icon(iconName) + '</span>' +
       '<div class="item-copy">' +
         '<div class="item-name"><span class="mono" title="' + esc(f.name) + '">' + esc(f.name) + '</span></div>' +
-        '<div class="item-meta"><span>' + esc(kindLabel(f.kind)) + '</span>' + (size ? '<span class="dot">·</span><span>' + esc(size) + '</span>' : '') + (source ? '<span class="dot">·</span><span>' + esc(source) + '</span>' : '') + badge + '</div>' +
+        '<div class="item-meta"><span>' + esc(kindLabel(f.kind)) + '</span>' + (size ? '<span class="dot">·</span><span>' + esc(size) + '</span>' : '') + (source ? '<span class="dot">·</span><span>' + esc(source) + '</span>' : '') + badge + (tempLinkBadgeHtml(f) ? ' ' + tempLinkBadgeHtml(f) : '') + '</div>' +
       '</div>' +
       '<div class="item-actions">' +
         '<button class="btn btn--secondary btn--sm" type="button" data-action="item-download" data-key="' + esc(f.key) + '" data-focus-key="row-dl-' + idx + '">' + icon('download') + esc(t('itemDownload')) + '</button>' +
@@ -7683,7 +7774,7 @@ a:hover {
     const metaBits = ['<span>' + esc(kindLabel(f.kind)) + '</span>'];
     if (size) metaBits.push('<span class="dot">·</span><span>' + esc(size) + '</span>');
     if (pid) metaBits.push('<span class="dot">·</span><span>' + esc(t('itemSourcePost', { id: pid })) + '</span>');
-    const meta = metaBits.join('') + badge;
+    const meta = metaBits.join('') + badge + (tempLinkBadgeHtml(f) ? ' ' + tempLinkBadgeHtml(f) : '');
     const isSplit = !!(opts && opts.split);
     const active = isSplit && state.splitKey === f.key;
     const isMedia = f.kind === 'image' || f.kind === 'video';
@@ -7763,7 +7854,7 @@ a:hover {
       '<div class="split-preview">' + preview + '</div>' +
       '<h3 class="split-detail-title mono" title="' + esc(f.name) + '">' + esc(f.name) + '</h3>' +
       '<div class="split-meta">' +
-        '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaType')) + '</span><span class="meta-val">' + esc(kindLabel(f.kind)) + '</span></div>' +
+        '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaType')) + '</span><span class="meta-val">' + esc(kindLabel(f.kind)) + (tempLinkBadgeHtml(f) ? ' ' + tempLinkBadgeHtml(f) : '') + '</span></div>' +
         '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaSize')) + '</span><span class="meta-val">' + esc(size || t('taskUnknownSize')) + '</span></div>' +
         '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaSource')) + '</span><span class="meta-val">' + esc(source) + '</span></div>' +
         '<div class="meta-row"><span class="meta-key">' + esc(t('postMetaPage')) + '</span><span class="meta-val">' + esc(String(f.page || 1)) + '</span></div>' +
@@ -7904,13 +7995,18 @@ a:hover {
   // UI: Work view (creator)
   // ---------------------------------------------------------------------------
 
+  function tempLinkBadgeHtml(f) {
+    if (!f || (!f.previewOnly && !f.deferred)) return '';
+    return '<span class="chip chip--warning" title="' + esc(t('tempLinkHint')) + '">' + esc(t('tempLinkBadge')) + '</span>';
+  }
+
   function fileRowLabelHtml(f, post, fi, pi) {
     const fthumb = f.thumb ? '<img src="' + safeUrl(f.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
     return '<label class="file-row">' +
       '<input class="input-check" type="checkbox" data-change="creator-file" data-post="' + esc(post.id) + '" data-key="' + esc(f.key) + '" data-focus-key="cfile-' + (pi === undefined ? 's' : pi) + '-' + fi + '"' + (f.selected ? ' checked' : '') + '>' +
       '<span class="file-row-thumb' + (f.thumb ? '' : ' is-broken') + '">' + fthumb + '<span class="media-placeholder">' + icon(f.kind === 'video' ? 'film' : (f.kind === 'archive' ? 'archive' : (f.kind === 'image' ? 'image' : 'file'))) + '</span></span>' +
       '<span class="file-row-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
-      '<span class="file-row-meta">' + esc(kindLabel(f.kind)) + '</span>' +
+      '<span class="file-row-meta">' + esc(kindLabel(f.kind)) + (tempLinkBadgeHtml(f) ? ' ' + tempLinkBadgeHtml(f) : '') + '</span>' +
     '</label>';
   }
 
