@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.12
+// @version      0.3.13
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.12';
+  const VERSION = '0.3.13';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -922,6 +922,7 @@
     cartWorkFilter: 'all',
     cartCollapsed: {},
     splitKey: '',
+    splitScrollToActive: false,
     creatorQuery: '',
     postQuery: '',
     pageRouteKey: '',
@@ -1921,7 +1922,10 @@
     if (c.status === 'ready') {
       const av = rememberArtist(service, userId, c.name, c.avatar || '');
       c.avatar = av.avatar || c.avatar || defaultAvatarUrl(service, userId);
-      if (opts.splitKey && c.posts.some((p) => 'post:' + p.id === opts.splitKey)) state.splitKey = opts.splitKey;
+      if (opts.splitKey && c.posts.some((p) => 'post:' + p.id === opts.splitKey)) {
+        state.splitKey = opts.splitKey;
+        state.splitScrollToActive = true;
+      }
       cacheCreator(c, 0);
       log('info', 'creator-loaded', '创作者：' + c.name, { posts: c.posts.length, offset: offset, hasMore: c.hasMore, total: c.total, domUsed: allowDom });
     }
@@ -7916,6 +7920,27 @@ a:hover {
     }
   }
 
+  function scrollSplitListToActive() {
+    if (!els) return false;
+    const list = els.view.querySelector('.split-list');
+    if (!list) return false;
+    const listRect = list.getBoundingClientRect();
+    if (!listRect.height) return false;
+    const row = list.querySelector('.split-row.is-active');
+    if (!row) return true;
+    const rowRect = row.getBoundingClientRect();
+    if (!rowRect.height) return true;
+    const rowTop = rowRect.top - listRect.top + list.scrollTop;
+    const rowBottom = rowTop + rowRect.height;
+    const viewTop = list.scrollTop;
+    const viewBottom = viewTop + list.clientHeight;
+    if (rowTop >= viewTop && rowBottom <= viewBottom) return true;
+    const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+    const target = rowTop - Math.max(0, (list.clientHeight - rowRect.height) / 2);
+    list.scrollTop = Math.max(0, Math.min(target, maxScroll));
+    return true;
+  }
+
   function renderView() {
     if (!els) return;
     const sameView = lastRenderedView === state.view;
@@ -7944,6 +7969,13 @@ a:hover {
       const detail = els.view.querySelector('.split-detail');
       if (list) list.scrollTop = listScroll;
       if (detail) detail.scrollTop = state.splitKey === prevSplitKey ? detailScroll : 0;
+    }
+    if (state.splitScrollToActive) {
+      if (splitActive) {
+        if (scrollSplitListToActive()) state.splitScrollToActive = false;
+      } else {
+        state.splitScrollToActive = false;
+      }
     }
     lastSplitKey = state.splitKey;
     afterRender(focusKey);
@@ -9368,6 +9400,7 @@ a:hover {
     state.creatorRangeB = '';
     const want = splitKey !== undefined ? splitKey : (hit.splitKey || '');
     state.splitKey = want && hit.creator.posts.some((p) => 'post:' + p.id === want) ? want : '';
+    state.splitScrollToActive = true;
     render();
     if (els) els.view.scrollTop = hit.scrollTop || 0;
     return true;
@@ -10023,7 +10056,7 @@ a:hover {
         break;
       case 'work-filter':
         state.postFilter = actionEl.getAttribute('data-filter') || 'all';
-        state.splitKey = '';
+        state.splitScrollToActive = true;
         renderView();
         break;
       case 'work-select-all':
@@ -10114,6 +10147,7 @@ a:hover {
       }
       case 'creator-filter':
         state.creatorFilter = actionEl.getAttribute('data-filter') || 'all';
+        state.splitScrollToActive = true;
         renderView();
         break;
       case 'creator-clear-query':

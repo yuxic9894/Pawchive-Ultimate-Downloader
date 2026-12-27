@@ -2,6 +2,14 @@
 
 All notable changes will be documented here.
 
+## [0.3.13] - 2026-12-27
+
+- 修复分栏视图返回创作者后左侧列表未定位到选中作品：新增 `state.splitScrollToActive` 标志与 `scrollSplitListToActive()`，`renderView()` 渲染后若标志为 true 且分栏激活，找到 `.split-list` 中的 `.split-row.is-active` 行，仅调整 `.split-list.scrollTop`（居中；已完全可见时不滚动，不调用 `scrollIntoView`，不带动外层 `.main-scroll`），然后清除标志。
+- 设置标志的时机：`restoreCreatorFromCache`（点「返回」/ 浏览器后退恢复创作者）、`loadCreator` 带 `splitKey` 完成、`creator-filter`、`work-filter`（帖子视图分类）。
+- 创作者分栏切换分类：选中的作品在筛选后的可见列表中时列表滚动到该作品行；不在该分类中时详情仍保留、列表不滚动；普通点击选中行不跳动。
+- 帖子视图分栏切换分类：不再清空 `state.splitKey`，选中的条目仍在可见列表中时详情保持该条目并滚动到该条目行；不在可见列表中时回退到筛选结果第一条。
+- 更新 `docs/TESTING.md`（分栏返回滚动定位、切换分类滚动定位、帖子视图分栏切换分类检查项）。
+
 ## [0.3.12] - 2026-12-27
 
 - 范围卡片移至创作者列表底部：顶部不再显示范围卡片，列表底部（搜索 / 工具栏 / 帖子列表之后）显示一张范围卡片，合并原来的范围文字、输入框、「加载」「加载更多」「加载全部」、进度 / 取消与错误行；范围文字简化为「第 51–100 帖 · 共 1046 帖」（去掉「站点第 N 页」）。
