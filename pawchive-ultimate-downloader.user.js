@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.14
+// @version      0.3.15
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.14';
+  const VERSION = '0.3.15';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -410,8 +410,8 @@
       cartDownloadAllTitle: '下载当前筛选下的全部条目',
       cartLinksCopied: '已复制 {n} 个链接',
       cartLinksCopyFailed: '复制链接失败，请手动复制',
-      cartCopySelected: '复制选中链接 ({n})',
-      cartCopySelectedTitle: '复制选中条目的下载链接（每行一个）',
+      cartCopySelected: '复制所选链接 ({n})',
+      cartCopySelectedTitle: '复制所选条目的下载链接（每行一个）',
       cartSearchPlaceholder: '搜索：关键词 与/或/非，例如 mega 与 (视频 或 压缩包) 非 草稿',
       cartSearchClear: '清空搜索',
       cartSearchHint: '支持布尔逻辑：与 / 或 / 非（AND / OR / NOT、&& / || / !）和括号；匹配文件名、帖子标题、链接 URL、类型、来源帖子 ID 等。',
@@ -10302,7 +10302,7 @@ a:hover {
         if (!urls.length) break;
         copyText(urls.join('\n')).then((ok) => {
           toast(ok ? t('cartLinksCopied', { n: urls.length }) : t('cartLinksCopyFailed'), ok ? 'success' : 'error');
-          log(ok ? 'info' : 'warn', 'copy-url', ok ? '下载清单复制选中链接：' + urls.length : '下载清单复制选中链接失败', { count: urls.length });
+          log(ok ? 'info' : 'warn', 'copy-url', ok ? '下载清单复制所选链接：' + urls.length : '下载清单复制所选链接失败', { count: urls.length });
         });
         break;
       }

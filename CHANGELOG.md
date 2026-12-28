@@ -6,6 +6,11 @@ All notable changes will be documented here.
 
 - 许可变更：项目许可由 MIT 改为 GNU General Public License v3.0（GPL-3.0-only）；本项目所有版本（包括此前已发布的版本）均以 GPL-3.0 授权（仓库仅 yuxic9894 一位作者，无 tag / release，不重写 git 历史）。新增 `LICENSE`（GNU GPL v3.0 官方全文，逐字取自 gnu.org），脚本头部 `@license` 改为 `GPL-3.0-only`，`README.md` License 段改为 GPL-3.0 并指向 `LICENSE`。
 
+## [0.3.15] - 2026-12-28
+
+- 下载清单「复制选中链接 (n)」按钮文案改为「复制所选链接 (n)」（i18n `cartCopySelected` 中文改为 `复制所选链接 ({n})`，title 改为「复制所选条目的下载链接（每行一个）」；英文保持 `Copy selected links ({n})`）；功能不变。
+- 更新 `docs/TESTING.md` 检查项文案。
+
 ## [0.3.14] - 2026-12-28
 
 - 创作者视图 ↔ 帖子视图选中状态同步：新增 `exportPostSelection(post)`（文件按 name、fallback url；链接按 url）与 `applyPostSelection(post, sel)`（匹配项设为选中，其余设为未选中）；`openPostFromCreator` 把选中状态经 `opts.selection` 传给 `loadPost`，`loadPost` 在 API / DOM 归一化后应用（保持「打开原帖默认不选中」）。
