@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.13
+// @version      0.3.14
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.13';
+  const VERSION = '0.3.14';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -127,6 +127,7 @@
       workLoadError: '读取失败',
       workLoadErrorHint: '请检查网络连接或稍后重试。',
       workOpenPost: '打开原帖',
+      workPreviewPost: '预览原帖',
       workOpenCreator: '打开创作者主页',
       workPublished: '发布于 {time}',
       workPostId: '帖子 #{id}',
@@ -409,6 +410,8 @@
       cartDownloadAllTitle: '下载当前筛选下的全部条目',
       cartLinksCopied: '已复制 {n} 个链接',
       cartLinksCopyFailed: '复制链接失败，请手动复制',
+      cartCopySelected: '复制选中链接 ({n})',
+      cartCopySelectedTitle: '复制选中条目的下载链接（每行一个）',
       cartSearchPlaceholder: '搜索：关键词 与/或/非，例如 mega 与 (视频 或 压缩包) 非 草稿',
       cartSearchClear: '清空搜索',
       cartSearchHint: '支持布尔逻辑：与 / 或 / 非（AND / OR / NOT、&& / || / !）和括号；匹配文件名、帖子标题、链接 URL、类型、来源帖子 ID 等。',
@@ -506,6 +509,7 @@
       workLoadError: 'Failed to load',
       workLoadErrorHint: 'Check your connection and try again.',
       workOpenPost: 'Open post',
+      workPreviewPost: 'Preview post',
       workOpenCreator: 'Open creator page',
       workPublished: 'Published {time}',
       workPostId: 'Post #{id}',
@@ -788,6 +792,8 @@
       cartDownloadAllTitle: 'Download all items in the current filter',
       cartLinksCopied: 'Copied {n} link(s)',
       cartLinksCopyFailed: 'Failed to copy links; copy them manually',
+      cartCopySelected: 'Copy selected links ({n})',
+      cartCopySelectedTitle: 'Copy download links of selected items (one per line)',
       cartSearchPlaceholder: 'Search: keywords with AND/OR/NOT, e.g. mega AND (video OR archive) NOT draft',
       cartSearchClear: 'Clear search',
       cartSearchHint: 'Boolean search: AND / OR / NOT (与 / 或 / 非, && / || / !) and parentheses; matches filename, post title, link URL, type, source post ID, etc.',
@@ -1759,6 +1765,73 @@
   // Loading post / creator
   // ---------------------------------------------------------------------------
 
+  function exportPostSelection(post) {
+    const out = { files: {}, links: {} };
+    if (!post) return out;
+    (post.files || []).forEach((f) => {
+      if (!f || !f.selected) return;
+      const k = f.name || f.url || '';
+      if (k) out.files[k] = 1;
+    });
+    (post.links || []).forEach((l) => {
+      if (!l || !l.selected) return;
+      const k = l.url || l.name || '';
+      if (k) out.links[k] = 1;
+    });
+    return out;
+  }
+
+  function applyPostSelection(post, sel) {
+    if (!post) return;
+    const files = (sel && sel.files) || {};
+    const links = (sel && sel.links) || {};
+    (post.files || []).forEach((f) => {
+      if (!f) return;
+      const k = f.name || f.url || '';
+      f.selected = !!(k && files[k]);
+    });
+    (post.links || []).forEach((l) => {
+      if (!l) return;
+      const k = l.url || l.name || '';
+      l.selected = !!(k && links[k]);
+    });
+  }
+
+  function findCreatorPost(service, userId, postId) {
+    if (!service || !userId || !postId) return null;
+    const match = (c) => {
+      if (!c || c.service !== service || c.userId !== userId) return null;
+      return (c.posts || []).find((p) => String(p.id) === String(postId)) || null;
+    };
+    const direct = match(state.creator);
+    if (direct) return direct;
+    const keys = Object.keys(state.creatorCache);
+    for (let i = 0; i < keys.length; i += 1) {
+      const entry = state.creatorCache[keys[i]];
+      const hit = entry && entry.creator ? match(entry.creator) : null;
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function syncSelectionToCreator(service, userId, postId, sel) {
+    if (!sel || !postId) return false;
+    let hit = false;
+    const applyTo = (c) => {
+      if (!c || c.service !== service || c.userId !== userId) return;
+      const target = (c.posts || []).find((p) => String(p.id) === String(postId));
+      if (!target) return;
+      applyPostSelection(target, sel);
+      hit = true;
+    };
+    applyTo(state.creator);
+    Object.keys(state.creatorCache).forEach((k) => {
+      const entry = state.creatorCache[k];
+      if (entry && entry.creator) applyTo(entry.creator);
+    });
+    return hit;
+  }
+
   function cachePost(post) {
     if (!post || post.status !== 'ready') return;
     const k = postKey(post.service, post.userId, post.postId);
@@ -1818,8 +1891,10 @@
       if (token !== state.loadSeq) return;
       domInfo = parsePostDom();
     }
+    const selection = opts.selection || null;
     if (raw) {
       const post = normalizePost(raw, { service: service, userId: userId, postId: postId, artist: artistHint, originCreator: opts.originCreator || null }, domInfo);
+      if (selection) applyPostSelection(post, selection);
       state.post = post;
       cachePost(post);
       const domAvatar = (domInfo && domInfo.avatar) || '';
@@ -1832,6 +1907,7 @@
     } else {
       const domPost = allowDom ? normalizePost(null, { service: service, userId: userId, postId: postId, artist: artistHint, originCreator: opts.originCreator || null }, domInfo) : null;
       if (domPost && (domPost.files.length || domPost.links.length)) {
+        if (selection) applyPostSelection(domPost, selection);
         state.post = domPost;
         cachePost(domPost);
         if (domPost.artist || (domInfo && domInfo.avatar)) rememberArtist(service, userId, domPost.artist, (domInfo && domInfo.avatar) || '');
@@ -1922,6 +1998,10 @@
     if (c.status === 'ready') {
       const av = rememberArtist(service, userId, c.name, c.avatar || '');
       c.avatar = av.avatar || c.avatar || defaultAvatarUrl(service, userId);
+      if (opts.selection && opts.selection.postId) {
+        const target = c.posts.find((p) => String(p.id) === String(opts.selection.postId));
+        if (target) applyPostSelection(target, opts.selection.sel);
+      }
       if (opts.splitKey && c.posts.some((p) => 'post:' + p.id === opts.splitKey)) {
         state.splitKey = opts.splitKey;
         state.splitScrollToActive = true;
@@ -8495,7 +8575,7 @@ a:hover {
       '<div class="split-actions">' +
         '<button class="btn btn--primary btn--md" type="button" data-action="work-download-post" data-post="' + esc(post.id) + '" data-focus-key="split-post-dl">' + icon('download') + esc(t('workDownloadPost')) + '</button>' +
         '<button class="btn btn--secondary btn--md" type="button" data-action="work-toggle-post-select" data-post="' + esc(post.id) + '" data-focus-key="split-post-sel">' + icon('check') + esc(sel.all ? t('clearSelection') : t('selectAll')) + '</button>' +
-        '<a class="btn btn--secondary btn--md" href="' + safeUrl(post.sourceUrl) + '" data-action="work-open-post" data-post="' + esc(post.id) + '">' + icon('external') + esc(t('workOpenPost')) + '</a>' +
+        '<a class="btn btn--secondary btn--md" href="' + safeUrl(post.sourceUrl) + '" data-action="work-open-post" data-post="' + esc(post.id) + '">' + icon('external') + esc(t('workPreviewPost')) + '</a>' +
       '</div>' +
       '<div class="split-meta" style="margin-top:10px;padding-top:8px">' + filesHtml + '</div>' +
     '</div></div>';
@@ -8837,6 +8917,7 @@ a:hover {
         '<button class="btn btn--ghost btn--sm" type="button" data-action="cart-select-all" data-focus-key="cart-select-all">' + icon('check') + esc(t('selectAll')) + '</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="cart-invert" data-focus-key="cart-invert">' + icon('refresh') + esc(t('invertSelection')) + '</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="cart-remove-selected" data-focus-key="cart-remove-selected"' + (selectedVisible ? '' : ' disabled') + '>' + icon('trash') + esc(t('cartRemoveSelected', { n: selectedVisible })) + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="cart-copy-selected" data-focus-key="cart-copy-selected" title="' + esc(t('cartCopySelectedTitle')) + '"' + (selectedVisible ? '' : ' disabled') + '>' + icon('copy') + esc(t('cartCopySelected', { n: selectedVisible })) + '</button>' +
         '<button class="btn btn--danger-ghost btn--sm" type="button" data-action="cart-clear" data-focus-key="cart-clear">' + icon('trash') + esc(t('cartClear')) + '</button>' +
       '</div>' +
       '<div class="toolbar-right">' +
@@ -9423,7 +9504,7 @@ a:hover {
     state.view = 'work';
     state.creator = null;
     log('info', 'nav', '创作者 → 帖子：' + post.id, { from: c.name, postId: post.id });
-    loadPost(c.service, c.userId, post.id, { artist: c.name, originCreator: { service: c.service, userId: c.userId, name: c.name } });
+    loadPost(c.service, c.userId, post.id, { artist: c.name, originCreator: { service: c.service, userId: c.userId, name: c.name }, selection: exportPostSelection(post) });
   }
 
   function openPostFromView(service, userId, postId, opts) {
@@ -9465,6 +9546,10 @@ a:hover {
     if (entry) {
       if (entry.type === 'creator') {
         const offset = entry.offset || 0;
+        const prevPost = state.post;
+        const prevSel = prevPost && prevPost.status === 'ready' && prevPost.service === entry.service && prevPost.userId === entry.userId ? exportPostSelection(prevPost) : null;
+        const prevPostId = prevPost ? prevPost.postId : '';
+        if (prevSel && prevPostId) syncSelectionToCreator(entry.service, entry.userId, prevPostId, prevSel);
         const path = '/' + entry.service + '/user/' + entry.userId + (offset > 0 ? '?o=' + offset : '');
         try { history.pushState({}, '', path); } catch (e) { /* ignore */ }
         lastHref = location.href;
@@ -9473,7 +9558,7 @@ a:hover {
         state.view = 'work';
         log('info', 'nav', '返回创作者：' + entry.name, { service: entry.service, userId: entry.userId, offset: offset, splitKey: entry.splitKey || '' });
         if (restoreCreatorFromCache(entry.service, entry.userId, offset, entry.splitKey || '')) return;
-        loadCreator(entry.service, entry.userId, { offset: offset, splitKey: entry.splitKey || '' });
+        loadCreator(entry.service, entry.userId, { offset: offset, splitKey: entry.splitKey || '', selection: prevSel && prevPostId ? { postId: prevPostId, sel: prevSel } : null });
         return;
       }
       if (entry.type === 'view') {
@@ -9988,25 +10073,32 @@ a:hover {
     closeLightbox();
     if (route.type === 'post') {
       if (state.view === 'work' || state.panelOpen) state.view = 'work';
+      const creatorPost = findCreatorPost(route.service, route.userId, route.postId);
+      const sel = creatorPost ? exportPostSelection(creatorPost) : null;
       state.creator = null;
       const pk = postKey(route.service, route.userId, route.postId);
       const cached = !(opts && opts.force) ? state.postCache[pk] : null;
       if (cached) {
         state.post = cached;
+        if (sel) applyPostSelection(cached, sel);
         state.postFilter = 'all';
         state.splitKey = '';
         render();
       } else {
-        loadPost(route.service, route.userId, route.postId, { artist: artistNameFor(route.service, route.userId) });
+        loadPost(route.service, route.userId, route.postId, { artist: artistNameFor(route.service, route.userId), selection: sel });
       }
     } else if (route.type === 'creator') {
       if (state.view === 'work' || state.panelOpen) state.view = 'work';
+      const prevPost = state.post;
+      const prevSel = prevPost && prevPost.status === 'ready' && prevPost.service === route.service && prevPost.userId === route.userId ? exportPostSelection(prevPost) : null;
+      const prevPostId = prevPost ? prevPost.postId : '';
+      if (prevSel && prevPostId) syncSelectionToCreator(route.service, route.userId, prevPostId, prevSel);
       state.post = null;
       const offset = route.offset || 0;
       if (!(opts && opts.force) && state.creatorCache[creatorCacheKey(route.service, route.userId, offset)]) {
         restoreCreatorFromCache(route.service, route.userId, offset);
       } else {
-        loadCreator(route.service, route.userId, { offset: offset });
+        loadCreator(route.service, route.userId, { offset: offset, selection: prevSel && prevPostId ? { postId: prevPostId, sel: prevSel } : null });
       }
     } else {
       state.post = null;
@@ -10196,6 +10288,22 @@ a:hover {
         const ids = cartSelectedVisible().map((it) => it.id);
         const removed = removeCartItems(ids);
         if (removed) toast(t('cartRemoved', { n: removed }), 'info');
+        break;
+      }
+      case 'cart-copy-selected': {
+        const urls = [];
+        const seen = {};
+        cartSelectedVisible().forEach((it) => {
+          const u = it && it.url;
+          if (!u || seen[u]) return;
+          seen[u] = 1;
+          urls.push(u);
+        });
+        if (!urls.length) break;
+        copyText(urls.join('\n')).then((ok) => {
+          toast(ok ? t('cartLinksCopied', { n: urls.length }) : t('cartLinksCopyFailed'), ok ? 'success' : 'error');
+          log(ok ? 'info' : 'warn', 'copy-url', ok ? '下载清单复制选中链接：' + urls.length : '下载清单复制选中链接失败', { count: urls.length });
+        });
         break;
       }
       case 'cart-clear':

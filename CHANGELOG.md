@@ -6,6 +6,15 @@ All notable changes will be documented here.
 
 - 许可变更：项目许可由 MIT 改为 GNU General Public License v3.0（GPL-3.0-only）；本项目所有版本（包括此前已发布的版本）均以 GPL-3.0 授权（仓库仅 yuxic9894 一位作者，无 tag / release，不重写 git 历史）。新增 `LICENSE`（GNU GPL v3.0 官方全文，逐字取自 gnu.org），脚本头部 `@license` 改为 `GPL-3.0-only`，`README.md` License 段改为 GPL-3.0 并指向 `LICENSE`。
 
+## [0.3.14] - 2026-12-28
+
+- 创作者视图 ↔ 帖子视图选中状态同步：新增 `exportPostSelection(post)`（文件按 name、fallback url；链接按 url）与 `applyPostSelection(post, sel)`（匹配项设为选中，其余设为未选中）；`openPostFromCreator` 把选中状态经 `opts.selection` 传给 `loadPost`，`loadPost` 在 API / DOM 归一化后应用（保持「打开原帖默认不选中」）。
+- 返回同步：`goBackFromPost` 的创作者分支与 `handleRouteChange` 从帖子路由切到创作者路由（浏览器后退 / popstate）时，在清空 `state.post` 前把选中状态写回 `state.creator` 与 `state.creatorCache` 中对应帖子；缓存未命中走 `loadCreator` 时经 `opts.selection` 传入并在加载完成后应用。
+- 浏览器前进 / 后退到帖子路由：`handleRouteChange` 帖子分支从 `state.creator` 或 `state.creatorCache` 找到对应帖子并应用其选中状态（缓存命中的帖子同样覆盖）。
+- 下载清单工具栏新增「复制选中链接 (n)」按钮（`cart-copy-selected`）：复制选中条目的下载链接（文件用下载直链、链接用其 URL），每行一个、按选中顺序去重；成功提示「已复制 N 个链接」，失败提示错误，日志记录 `copy-url`；无选中时禁用。
+- 新增 zh/en 文案 `cartCopySelected` / `cartCopySelectedTitle`；更新 `docs/TESTING.md`（选中状态同步、复制选中链接检查项）。
+- 创作者分栏详情中的「打开原帖」按钮改名为「预览原帖」（新增 i18n `workPreviewPost`，en `Preview post`）；帖子视图顶部真正打开站点帖子页的「打开原帖」（`workOpenPost`）保持不变。
+
 ## [0.3.13] - 2026-12-27
 
 - 修复分栏视图返回创作者后左侧列表未定位到选中作品：新增 `state.splitScrollToActive` 标志与 `scrollSplitListToActive()`，`renderView()` 渲染后若标志为 true 且分栏激活，找到 `.split-list` 中的 `.split-row.is-active` 行，仅调整 `.split-list.scrollTop`（居中；已完全可见时不滚动，不调用 `scrollIntoView`，不带动外层 `.main-scroll`），然后清除标志。
