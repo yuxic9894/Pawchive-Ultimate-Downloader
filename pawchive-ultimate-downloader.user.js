@@ -4,7 +4,7 @@
 // @namespace    https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @homepageURL  https://github.com/yuxic9894/Pawchive-Ultimate-Downloader
 // @supportURL   https://github.com/yuxic9894/Pawchive-Ultimate-Downloader/issues
-// @version      0.3.15
+// @version      0.3.16
 // @icon         https://pawchive.pw/static/favicon.png
 // @updateURL    https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/yuxic9894/Pawchive-Ultimate-Downloader/main/pawchive-ultimate-downloader.user.js
@@ -34,7 +34,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3.15';
+  const VERSION = '0.3.16';
   const HOST_ID = 'pawchive-ultimate-downloader-root';
   const LOG_PREFIX = '[Pawchive Ultimate Downloader]';
   const KEYS = {
@@ -3746,6 +3746,7 @@ a:hover {
   min-height: 0;
   padding: 10px 8px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .nav-item {
@@ -5516,6 +5517,7 @@ a:hover {
   min-height: 0;
   padding: 18px;
   overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--bg-inset);
 }
 
@@ -6598,6 +6600,7 @@ a:hover {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
@@ -6695,6 +6698,7 @@ a:hover {
   height: 100%;
   max-height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-window);
@@ -6982,6 +6986,7 @@ a:hover {
   max-height: 300px;
   margin-top: 8px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   background: var(--bg-inset);
@@ -7135,6 +7140,7 @@ a:hover {
 
   .main-scroll.is-split-view {
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .view--split {
@@ -7322,6 +7328,81 @@ a:hover {
   // UI: mount + shell
   // ---------------------------------------------------------------------------
 
+  const SCROLL_OVERFLOW_RE = /^(auto|scroll|overlay)$/;
+
+  function scrollableAxis(el, axis) {
+    if (!el || el.nodeType !== 1) return false;
+    const cs = getComputedStyle(el);
+    if (axis === 'y') {
+      if (!SCROLL_OVERFLOW_RE.test(cs.overflowY)) return false;
+      return el.scrollHeight > el.clientHeight + 1;
+    }
+    if (!SCROLL_OVERFLOW_RE.test(cs.overflowX)) return false;
+    return el.scrollWidth > el.clientWidth + 1;
+  }
+
+  function canScrollAxis(el, axis, delta) {
+    if (axis === 'y') {
+      if (delta < 0) return el.scrollTop > 0;
+      if (delta > 0) return el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      return false;
+    }
+    if (delta < 0) return el.scrollLeft > 0;
+    if (delta > 0) return el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    return false;
+  }
+
+  function shouldPreventScrollChain(target, dx, dy) {
+    let node = target;
+    while (node && node !== els.wrap) {
+      if (node.nodeType === 1) {
+        if (dy !== 0 && scrollableAxis(node, 'y')) {
+          return !canScrollAxis(node, 'y', dy);
+        }
+        if (dy === 0 && dx !== 0 && scrollableAxis(node, 'x')) {
+          return !canScrollAxis(node, 'x', dx);
+        }
+      }
+      node = node.parentNode;
+    }
+    return true;
+  }
+
+  function onWrapWheel(e) {
+    if (!e.cancelable) return;
+    let dx = e.deltaX || 0;
+    let dy = e.deltaY || 0;
+    if (e.deltaMode !== 0) {
+      dx = dx === 0 ? 0 : (dx < 0 ? -1 : 1);
+      dy = dy === 0 ? 0 : (dy < 0 ? -1 : 1);
+    }
+    if (!dx && !dy) {
+      e.preventDefault();
+      return;
+    }
+    if (shouldPreventScrollChain(e.target, dx, dy)) e.preventDefault();
+  }
+
+  let wrapTouchStart = null;
+
+  function onWrapTouchStart(e) {
+    const t = e.touches && e.touches.length ? e.touches[0] : null;
+    wrapTouchStart = t ? { x: t.clientX, y: t.clientY } : null;
+  }
+
+  function onWrapTouchMove(e) {
+    if (!e.cancelable) return;
+    const t = e.touches && e.touches.length ? e.touches[0] : null;
+    if (!t || !wrapTouchStart) return;
+    const scrollDx = -(t.clientX - wrapTouchStart.x);
+    const scrollDy = -(t.clientY - wrapTouchStart.y);
+    if (!scrollDx && !scrollDy) {
+      e.preventDefault();
+      return;
+    }
+    if (shouldPreventScrollChain(e.target, scrollDx, scrollDy)) e.preventDefault();
+  }
+
   function mount() {
     if (document.getElementById(HOST_ID)) return false;
     const host = document.createElement('div');
@@ -7378,6 +7459,9 @@ a:hover {
       confirm: shadow.getElementById('pud-confirm'),
       toasts: shadow.getElementById('pud-toasts'),
     };
+    wrap.addEventListener('wheel', onWrapWheel, { passive: false });
+    wrap.addEventListener('touchstart', onWrapTouchStart, { passive: true });
+    wrap.addEventListener('touchmove', onWrapTouchMove, { passive: false });
     shadow.addEventListener('click', onClick);
     shadow.addEventListener('change', onChange);
     shadow.addEventListener('input', onInput);

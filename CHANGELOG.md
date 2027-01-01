@@ -6,6 +6,12 @@ All notable changes will be documented here.
 
 - 许可变更：项目许可由 MIT 改为 GNU General Public License v3.0（GPL-3.0-only）；本项目所有版本（包括此前已发布的版本）均以 GPL-3.0 授权（仓库仅 yuxic9894 一位作者，无 tag / release，不重写 git 历史）。新增 `LICENSE`（GNU GPL v3.0 官方全文，逐字取自 gnu.org），脚本头部 `@license` 改为 `GPL-3.0-only`，`README.md` License 段改为 GPL-3.0 并指向 `LICENSE`。
 
+## [0.3.16] - 2027-01-01
+
+- 修复面板滚动穿透页面：为面板内滚动容器 `.nav`、`.main-scroll`（已有）、`.lb-canvas`、`.split-list`、`.split-detail`、`.log-list` 与移动端 `.main-scroll.is-split-view` 添加 `overscroll-behavior: contain`，滚动到边界时不再带动外层页面。
+- 在 `.pud-wrap` 上挂载 `wheel`（`passive: false`）、`touchstart`（`passive: true`，记录起点）与 `touchmove`（`passive: false`）监听（不挂在 shadow root 上，兼容 Safari / WebKit）：从事件目标向上查找最近的可滚动元素（`overflow-y` 为 `auto` / `scroll` / `overlay` 且内容溢出），若该元素在当前滚动方向还能滚动则不拦截，否则 `preventDefault()`；非滚动区域、遮罩背景、灯箱、确认框与滚动到边界的情况都不会带动页面滚动；`deltaMode` 为行 / 页时只按方向判断；不可取消的事件不拦截；面板关闭后页面滚动不受影响。
+- 更新 `docs/TESTING.md`（新增「面板滚动不穿透页面」检查项）。
+
 ## [0.3.15] - 2026-12-28
 
 - 下载清单「复制选中链接 (n)」按钮文案改为「复制所选链接 (n)」（i18n `cartCopySelected` 中文改为 `复制所选链接 ({n})`，title 改为「复制所选条目的下载链接（每行一个）」；英文保持 `Copy selected links ({n})`）；功能不变。
